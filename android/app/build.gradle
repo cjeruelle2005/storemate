@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "com.example.tinderoos"
-    compileSdk = 34
+    compileSdk = 36                    // Changed from 34 to 36
+    ndkVersion = "28.2.13676358"       // Added NDK version
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8
@@ -18,9 +19,9 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.tinderoos"
-        minSdk = 21
-        targetSdk = 34
+        applicationId = "com.app.tinderoos"
+        minSdkVersion = flutter.minSdkVersion
+        targetSdk = 36                 // Changed from 34 to 36
         versionCode = 1
         versionName = "1.0.0"
     }
