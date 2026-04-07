@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'screens/home_screen.dart';
 import 'screens/pos_screen.dart';
 import 'screens/products_screen.dart';
@@ -11,6 +13,12 @@ import 'screens/expenses_screen.dart';
 import 'screens/settings_screen.dart';
 
 void main() async {
+  // Initialize FFI for Windows desktop support
+  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  }
+  
   WidgetsFlutterBinding.ensureInitialized();
   
   // Load saved language preference

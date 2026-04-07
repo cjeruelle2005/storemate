@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:fl_chart/fl_chart.dart';
 import '../models/database.dart';
 
 class ReportsScreen extends StatefulWidget {
@@ -15,124 +14,74 @@ class ReportsScreen extends StatefulWidget {
 class _ReportsScreenState extends State<ReportsScreen> {
   final DatabaseHelper _db = DatabaseHelper.instance;
   
-  // Report data
-  List<Map<String, dynamic>> _dailySales = [];
-  List<Map<String, dynamic>> _bestSellers = [];
-  List<Map<String, dynamic>> _expenses = [];
-  
+  List<Map<String, dynamic>> _sales = [];
+  List<Map<String, dynamic>> _products = [];
+  List<Map<String, dynamic>> _customers = [];
   bool _isLoading = true;
-  String _selectedPeriod = 'week'; // week, month, year
-  String _selectedReportType = 'sales'; // sales, profit, products, expenses
-  
-  // Date range for custom reports
-  DateTime? _startDate;
-  DateTime? _endDate;
+  String _selectedPeriod = 'week';
+  String _errorMessage = '';
 
   @override
   void initState() {
     super.initState();
-    _loadReportData();
+    _loadData();
   }
 
-  Future<void> _loadReportData() async {
+  Future<void> _loadData() async {
     setState(() {
       _isLoading = true;
+      _errorMessage = '';
     });
 
     try {
-      // Load data based on period
-      final sales = await _getSalesData();
-      final bestSellers = await _db.getBestSellers(limit: 10);
-      final expenses = await _getExpensesData();
+      // Load sales data
+      final allSales = await _db.getAllSales();
+      print('Reports: Found ${allSales.length} sales');
+      
+      // Load products
+      final allProducts = await _db.getAllProducts();
+      print('Reports: Found ${allProducts.length} products');
+      
+      // Load customers
+      final allCustomers = await _db.getAllCustomers();
+      print('Reports: Found ${allCustomers.length} customers');
+      
+      // Filter sales by period
+      final now = DateTime.now();
+      List<Map<String, dynamic>> filteredSales = [];
+      
+      for (var sale in allSales) {
+        final saleDate = DateTime.parse(sale['created_at']);
+        bool include = false;
+        
+        if (_selectedPeriod == 'week') {
+          final weekAgo = now.subtract(const Duration(days: 7));
+          include = saleDate.isAfter(weekAgo);
+        } else if (_selectedPeriod == 'month') {
+          final monthAgo = now.subtract(const Duration(days: 30));
+          include = saleDate.isAfter(monthAgo);
+        } else {
+          include = true;
+        }
+        
+        if (include) {
+          filteredSales.add(sale);
+        }
+      }
       
       setState(() {
-        _dailySales = sales;
-        _bestSellers = bestSellers;
-        _expenses = expenses;
+        _sales = filteredSales;
+        _products = allProducts;
+        _customers = allCustomers;
         _isLoading = false;
       });
     } catch (e) {
       print('Error loading reports: $e');
       setState(() {
         _isLoading = false;
+        _errorMessage = e.toString();
       });
-      _showMessage(_getText('Error loading reports', 'Error sa pag-load ng ulat'));
     }
-  }
-
-  Future<List<Map<String, dynamic>>> _getSalesData() async {
-    final db = await _db.database;
-    
-    String dateFilter = '';
-    final now = DateTime.now();
-    
-    switch (_selectedPeriod) {
-      case 'week':
-        final weekAgo = now.subtract(const Duration(days: 7));
-        dateFilter = "date(created_at) >= date('${weekAgo.toIso8601String().substring(0, 10)}')";
-        break;
-      case 'month':
-        final monthAgo = now.subtract(const Duration(days: 30));
-        dateFilter = "date(created_at) >= date('${monthAgo.toIso8601String().substring(0, 10)}')";
-        break;
-      case 'year':
-        final yearAgo = now.subtract(const Duration(days: 365));
-        dateFilter = "date(created_at) >= date('${yearAgo.toIso8601String().substring(0, 10)}')";
-        break;
-      default:
-        dateFilter = "1=1";
-    }
-    
-    final result = await db.rawQuery('''
-      SELECT 
-        date(created_at) as sale_date,
-        COUNT(*) as transaction_count,
-        SUM(final_amount) as total_sales,
-        SUM(profit) as total_profit
-      FROM sales
-      WHERE $dateFilter
-      GROUP BY date(created_at)
-      ORDER BY sale_date DESC
-    ''');
-    
-    return result;
-  }
-
-  Future<List<Map<String, dynamic>>> _getExpensesData() async {
-    final db = await _db.database;
-    
-    String dateFilter = '';
-    final now = DateTime.now();
-    
-    switch (_selectedPeriod) {
-      case 'week':
-        final weekAgo = now.subtract(const Duration(days: 7));
-        dateFilter = "date >= '${weekAgo.toIso8601String().substring(0, 10)}'";
-        break;
-      case 'month':
-        final monthAgo = now.subtract(const Duration(days: 30));
-        dateFilter = "date >= '${monthAgo.toIso8601String().substring(0, 10)}'";
-        break;
-      case 'year':
-        final yearAgo = now.subtract(const Duration(days: 365));
-        dateFilter = "date >= '${yearAgo.toIso8601String().substring(0, 10)}'";
-        break;
-      default:
-        dateFilter = "1=1";
-    }
-    
-    final result = await db.rawQuery('''
-      SELECT 
-        category,
-        SUM(amount) as total_amount,
-        COUNT(*) as count
-      FROM expenses
-      WHERE $dateFilter
-      GROUP BY category
-      ORDER BY total_amount DESC
-    ''');
-    
-    return result;
   }
 
   String _getText(String en, String tl) {
@@ -143,87 +92,63 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return NumberFormat.currency(locale: 'en_PH', symbol: '₱').format(amount);
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
-  }
-
   double get _totalSales {
-    return _dailySales.fold(0, (sum, item) => sum + (item['total_sales'] as double? ?? 0));
+    return _sales.fold(0, (sum, item) => sum + (item['final_amount'] as double? ?? 0));
   }
 
   double get _totalProfit {
-    return _dailySales.fold(0, (sum, item) => sum + (item['total_profit'] as double? ?? 0));
+    return _sales.fold(0, (sum, item) => sum + (item['profit'] as double? ?? 0));
   }
 
   int get _totalTransactions {
-    return _dailySales.fold(0, (sum, item) => sum + (item['transaction_count'] as int? ?? 0));
+    return _sales.length;
   }
 
-  double get _totalExpenses {
-    return _expenses.fold(0, (sum, item) => sum + (item['total_amount'] as double? ?? 0));
+  double get _totalUtang {
+    return _customers.fold(0, (sum, item) => sum + (item['balance'] as double? ?? 0));
   }
 
-  double get _netProfit {
-    return _totalProfit - _totalExpenses;
+  int get _lowStockCount {
+    return _products.where((p) => (p['stock'] as int? ?? 0) <= (p['reorder_level'] as int? ?? 5)).length;
   }
 
-  List<FlSpot> get _salesChartSpots {
-    final List<Map<String, dynamic>> sortedSales = List.from(_dailySales);
-    sortedSales.sort((a, b) => a['sale_date'].compareTo(b['sale_date']));
+  // Get daily sales grouped by date
+  Map<String, Map<String, dynamic>> get _dailyDataMap {
+    final Map<String, Map<String, dynamic>> map = {};
     
-    if (sortedSales.isEmpty) return [];
-    
-    final spots = <FlSpot>[];
-    for (int i = 0; i < sortedSales.length; i++) {
-      final sale = sortedSales[i];
-      spots.add(FlSpot(i.toDouble(), sale['total_sales'] as double? ?? 0));
+    for (var sale in _sales) {
+      final date = sale['created_at'].toString().substring(0, 10);
+      final amount = sale['final_amount'] as double? ?? 0;
+      final profit = sale['profit'] as double? ?? 0;
+      
+      if (!map.containsKey(date)) {
+        map[date] = {
+          'sales': 0.0,
+          'profit': 0.0,
+          'count': 0,
+        };
+      }
+      map[date]!['sales'] = (map[date]!['sales'] as double) + amount;
+      map[date]!['profit'] = (map[date]!['profit'] as double) + profit;
+      map[date]!['count'] = (map[date]!['count'] as int) + 1;
     }
-    return spots;
-  }
-
-  List<FlSpot> get _profitChartSpots {
-    final List<Map<String, dynamic>> sortedSales = List.from(_dailySales);
-    sortedSales.sort((a, b) => a['sale_date'].compareTo(b['sale_date']));
     
-    if (sortedSales.isEmpty) return [];
-    
-    final spots = <FlSpot>[];
-    for (int i = 0; i < sortedSales.length; i++) {
-      final sale = sortedSales[i];
-      spots.add(FlSpot(i.toDouble(), sale['total_profit'] as double? ?? 0));
+    // Sort by date descending
+    final sortedKeys = map.keys.toList()..sort((a, b) => b.compareTo(a));
+    final sortedMap = <String, Map<String, dynamic>>{};
+    for (var key in sortedKeys) {
+      sortedMap[key] = map[key]!;
     }
-    return spots;
-  }
-
-  void _showDateRangePicker() async {
-    final DateTimeRange? picked = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now(),
-      initialDateRange: DateTimeRange(
-        start: _startDate ?? DateTime.now().subtract(const Duration(days: 30)),
-        end: _endDate ?? DateTime.now(),
-      ),
-    );
-    
-    if (picked != null) {
-      setState(() {
-        _startDate = picked.start;
-        _endDate = picked.end;
-        _selectedPeriod = 'custom';
-      });
-      _loadReportData();
-    }
+    return sortedMap;
   }
 
   @override
   Widget build(BuildContext context) {
+    final dailyData = _dailyDataMap;
+
     return Scaffold(
       body: CustomScrollView(
         slivers: [
-          // App Bar
           SliverAppBar(
             title: Text(_getText('Reports', 'Ulat')),
             floating: true,
@@ -231,87 +156,303 @@ class _ReportsScreenState extends State<ReportsScreen> {
             foregroundColor: Colors.white,
             actions: [
               IconButton(
-                icon: const Icon(Icons.calendar_today),
-                onPressed: _showDateRangePicker,
-                tooltip: _getText('Date Range', 'Petsa'),
-              ),
-              IconButton(
                 icon: const Icon(Icons.refresh),
-                onPressed: _loadReportData,
+                onPressed: _loadData,
                 tooltip: _getText('Refresh', 'I-refresh'),
               ),
             ],
           ),
-
-          // Period Filter
           SliverPadding(
             padding: const EdgeInsets.all(16),
-            sliver: SliverToBoxAdapter(
-              child: Column(
-                children: [
+            sliver: SliverList(
+              delegate: SliverChildListDelegate([
+                // Period Filter
+                Row(
+                  children: [
+                    _buildPeriodButton('week', _getText('This Week', 'Ngayong Linggo')),
+                    const SizedBox(width: 8),
+                    _buildPeriodButton('month', _getText('This Month', 'Ngayong Buwan')),
+                    const SizedBox(width: 8),
+                    _buildPeriodButton('all', _getText('All Time', 'Lahat')),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                if (_errorMessage.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.red[100],
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.error, color: Colors.red[700], size: 20),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _errorMessage,
+                            style: TextStyle(color: Colors.red[900], fontSize: 12),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                if (_isLoading)
+                  const Center(child: CircularProgressIndicator())
+                else if (_sales.isEmpty)
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Column(
+                        children: [
+                          Icon(Icons.receipt_long, size: 64, color: Colors.grey[400]),
+                          const SizedBox(height: 16),
+                          Text(
+                            _getText('No sales data found.', 'Walang nakitang benta.'),
+                            style: TextStyle(fontSize: 16, color: Colors.grey[600]),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            _getText('Go to POS and complete a sale first.', 'Pumunta sa POS at magbenta muna.'),
+                            style: TextStyle(fontSize: 14, color: Colors.grey[500]),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                else ...[
+                  // Summary Cards Row 1
                   Row(
                     children: [
-                      _buildPeriodButton('week', _getText('This Week', 'Ngayong Linggo')),
-                      const SizedBox(width: 8),
-                      _buildPeriodButton('month', _getText('This Month', 'Ngayong Buwan')),
-                      const SizedBox(width: 8),
-                      _buildPeriodButton('year', _getText('This Year', 'Ngayong Taon')),
-                      const SizedBox(width: 8),
                       Expanded(
-                        child: ElevatedButton(
-                          onPressed: _showDateRangePicker,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: _selectedPeriod == 'custom' ? Colors.green : Colors.grey[200],
-                            foregroundColor: _selectedPeriod == 'custom' ? Colors.white : Colors.grey[700],
-                          ),
-                          child: Text(_getText('Custom', 'Custom')),
+                        child: _buildSummaryCard(
+                          title: _getText('Total Sales', 'Kabuuang Benta'),
+                          value: _formatPeso(_totalSales),
+                          icon: Icons.receipt,
+                          color: Colors.blue,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _buildSummaryCard(
+                          title: _getText('Total Profit', 'Kabuuang Kita'),
+                          value: _formatPeso(_totalProfit),
+                          icon: Icons.trending_up,
+                          color: Colors.green,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  
-                  // Report Type Tabs
+                  const SizedBox(height: 12),
+
+                  // Summary Cards Row 2
                   Row(
                     children: [
-                      _buildReportTypeButton('sales', _getText('Sales', 'Benta'), Icons.receipt),
-                      const SizedBox(width: 8),
-                      _buildReportTypeButton('profit', _getText('Profit', 'Kita'), Icons.trending_up),
-                      const SizedBox(width: 8),
-                      _buildReportTypeButton('products', _getText('Products', 'Produkto'), Icons.inventory),
-                      const SizedBox(width: 8),
-                      _buildReportTypeButton('expenses', _getText('Expenses', 'Gastos'), Icons.money_off),
+                      Expanded(
+                        child: _buildSummaryCard(
+                          title: _getText('Transactions', 'Transaksyon'),
+                          value: _totalTransactions.toString(),
+                          icon: Icons.receipt_long,
+                          color: Colors.orange,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _buildSummaryCard(
+                          title: _getText('Total Utang', 'Kabuuang Utang'),
+                          value: _formatPeso(_totalUtang),
+                          icon: Icons.people,
+                          color: Colors.red,
+                        ),
+                      ),
                     ],
                   ),
+                  const SizedBox(height: 12),
+
+                  // Summary Cards Row 3
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildSummaryCard(
+                          title: _getText('Low Stock Items', 'Konti na lang'),
+                          value: _lowStockCount.toString(),
+                          icon: Icons.warning,
+                          color: Colors.amber,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _buildSummaryCard(
+                          title: _getText('Total Products', 'Kabuuang Produkto'),
+                          value: _products.length.toString(),
+                          icon: Icons.inventory,
+                          color: Colors.purple,
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  // Sales Breakdown Section
+                  Text(
+                    _getText('Sales Breakdown', 'Paghiwa-hiwalay ng Benta'),
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 12),
+
+                  ...dailyData.entries.map((entry) {
+                    final date = entry.key;
+                    final data = entry.value;
+                    final salesAmount = data['sales'] as double;
+                    final profitAmount = data['profit'] as double;
+                    final transactionCount = data['count'] as int;
+                    final dateObj = DateTime.parse(date);
+                    
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      child: ExpansionTile(
+                        leading: CircleAvatar(
+                          backgroundColor: Colors.green[100],
+                          child: Text(
+                            DateFormat('dd').format(dateObj),
+                            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green[700]),
+                          ),
+                        ),
+                        title: Text(
+                          DateFormat('EEEE, MMM dd, yyyy').format(dateObj),
+                          style: const TextStyle(fontWeight: FontWeight.w500),
+                        ),
+                        subtitle: Row(
+                          children: [
+                            Icon(Icons.receipt, size: 14, color: Colors.blue),
+                            const SizedBox(width: 4),
+                            Text(_formatPeso(salesAmount)),
+                            const SizedBox(width: 12),
+                            Icon(Icons.trending_up, size: 14, color: Colors.green),
+                            const SizedBox(width: 4),
+                            Text(_formatPeso(profitAmount)),
+                            const SizedBox(width: 12),
+                            Icon(Icons.receipt_long, size: 14, color: Colors.orange),
+                            const SizedBox(width: 4),
+                            Text('$transactionCount'),
+                          ],
+                        ),
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _buildInfoRow(
+                                  _getText('Total Sales', 'Kabuuang Benta'),
+                                  _formatPeso(salesAmount),
+                                  Colors.blue,
+                                ),
+                                const SizedBox(height: 8),
+                                _buildInfoRow(
+                                  _getText('Total Profit', 'Kabuuang Kita'),
+                                  _formatPeso(profitAmount),
+                                  Colors.green,
+                                ),
+                                const SizedBox(height: 8),
+                                _buildInfoRow(
+                                  _getText('Number of Transactions', 'Bilang ng Transaksyon'),
+                                  transactionCount.toString(),
+                                  Colors.orange,
+                                ),
+                                const SizedBox(height: 8),
+                                _buildInfoRow(
+                                  _getText('Average per Transaction', 'Average bawat Transaksyon'),
+                                  _formatPeso(salesAmount / transactionCount),
+                                  Colors.purple,
+                                ),
+                                if (salesAmount > 0)
+                                  const SizedBox(height: 8),
+                                if (salesAmount > 0)
+                                  _buildInfoRow(
+                                    _getText('Profit Margin', 'Margin ng Kita'),
+                                    '${((profitAmount / salesAmount) * 100).toStringAsFixed(1)}%',
+                                    Colors.green,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+
+                  const SizedBox(height: 24),
+
+                  // Inventory Status Section
+                  Text(
+                    _getText('Inventory Status', 'Katayuan ng Imbentaryo'),
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 12),
+
+                  if (_products.isEmpty)
+                    Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(32),
+                        child: Text(
+                          _getText('No products found', 'Walang nakitang produkto'),
+                          style: TextStyle(color: Colors.grey[600]),
+                        ),
+                      ),
+                    )
+                  else
+                    ..._products.take(10).map((product) {
+                      final stock = product['stock'] as int? ?? 0;
+                      final reorderLevel = product['reorder_level'] as int? ?? 5;
+                      final isLowStock = stock <= reorderLevel;
+                      final sellingPrice = product['selling_price'] as double? ?? 0;
+                      final costPrice = product['cost_price'] as double? ?? 0;
+                      final profit = sellingPrice - costPrice;
+                      
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: isLowStock ? Colors.red[100] : Colors.green[100],
+                            child: Icon(
+                              Icons.inventory,
+                              color: isLowStock ? Colors.red : Colors.green,
+                              size: 20,
+                            ),
+                          ),
+                          title: Text(product['name']),
+                          subtitle: Text(
+                            '${_getText('Stock', 'Stock')}: $stock | ${_getText('Reorder at', 'Order sa')}: $reorderLevel',
+                          ),
+                          trailing: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                _formatPeso(sellingPrice),
+                                style: const TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                              Text(
+                                '${_getText('Profit', 'Kita')}: ${_formatPeso(profit)}',
+                                style: TextStyle(fontSize: 11, color: profit >= 0 ? Colors.green : Colors.red),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }).toList(),
+
+                  const SizedBox(height: 80),
                 ],
-              ),
+              ]),
             ),
           ),
-
-          // Report Content
-          if (_isLoading)
-            const SliverFillRemaining(
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else
-            SliverPadding(
-              padding: const EdgeInsets.all(16),
-              sliver: SliverList(
-                delegate: SliverChildListDelegate([
-                  // Summary Cards
-                  _buildSummarySection(),
-                  const SizedBox(height: 24),
-                  
-                  // Main Report Content
-                  if (_selectedReportType == 'sales') _buildSalesReport(),
-                  if (_selectedReportType == 'profit') _buildProfitReport(),
-                  if (_selectedReportType == 'products') _buildProductsReport(),
-                  if (_selectedReportType == 'expenses') _buildExpensesReport(),
-                  
-                  const SizedBox(height: 80),
-                ]),
-              ),
-            ),
         ],
       ),
     );
@@ -324,8 +465,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
         onPressed: () {
           setState(() {
             _selectedPeriod = period;
+            _loadData();
           });
-          _loadReportData();
         },
         style: ElevatedButton.styleFrom(
           backgroundColor: isSelected ? Colors.green : Colors.grey[200],
@@ -338,492 +479,52 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
   }
 
-  Widget _buildReportTypeButton(String type, String label, IconData icon) {
-    final isSelected = _selectedReportType == type;
-    return Expanded(
-      child: FilterChip(
-        label: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 16, color: isSelected ? Colors.white : Colors.grey),
-            const SizedBox(width: 4),
-            Text(label),
-          ],
-        ),
-        selected: isSelected,
-        onSelected: (selected) {
-          setState(() {
-            _selectedReportType = type;
-          });
-        },
-        backgroundColor: Colors.grey[200],
-        selectedColor: Colors.green,
-        labelStyle: TextStyle(color: isSelected ? Colors.white : Colors.black),
-      ),
-    );
-  }
-
-  Widget _buildSummarySection() {
-    return Card(
-      elevation: 3,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: _buildSummaryItem(
-                    label: _getText('Total Sales', 'Kabuuang Benta'),
-                    value: _formatPeso(_totalSales),
-                    icon: Icons.receipt,
-                    color: Colors.blue,
-                  ),
-                ),
-                Expanded(
-                  child: _buildSummaryItem(
-                    label: _getText('Total Profit', 'Kabuuang Kita'),
-                    value: _formatPeso(_totalProfit),
-                    icon: Icons.trending_up,
-                    color: Colors.green,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildSummaryItem(
-                    label: _getText('Transactions', 'Transaksyon'),
-                    value: _totalTransactions.toString(),
-                    icon: Icons.receipt_long,
-                    color: Colors.orange,
-                  ),
-                ),
-                Expanded(
-                  child: _buildSummaryItem(
-                    label: _getText('Expenses', 'Gastos'),
-                    value: _formatPeso(_totalExpenses),
-                    icon: Icons.money_off,
-                    color: Colors.red,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Divider(color: Colors.grey[300]),
-            const SizedBox(height: 8),
-            _buildSummaryItem(
-              label: _getText('Net Profit', 'Netong Kita'),
-              value: _formatPeso(_netProfit),
-              icon: Icons.account_balance,
-              color: _netProfit >= 0 ? Colors.green : Colors.red,
-              isLarge: true,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSummaryItem({
-    required String label,
+  Widget _buildSummaryCard({
+    required String title,
     required String value,
     required IconData icon,
     required Color color,
-    bool isLarge = false,
   }) {
-    return Column(
-      children: [
-        Icon(icon, color: color, size: isLarge ? 28 : 20),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: TextStyle(fontSize: isLarge ? 12 : 11, color: Colors.grey[600]),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: isLarge ? 18 : 14,
-            fontWeight: FontWeight.bold,
-            color: color,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSalesReport() {
-    if (_dailySales.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Text(
-            _getText('No sales data for this period', 'Walang benta sa panahong ito'),
-            style: TextStyle(color: Colors.grey[600]),
-          ),
-        ),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          _getText('Sales Chart', 'Chart ng Benta'),
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 250,
-          child: LineChart(
-            LineChartData(
-              gridData: const FlGridData(show: true),
-              titlesData: FlTitlesData(
-                leftTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    getTitlesWidget: (value, meta) {
-                      return Text(_formatPeso(value).replaceAll('₱', ''), style: const TextStyle(fontSize: 10));
-                    },
-                  ),
-                ),
-                bottomTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    getTitlesWidget: (value, meta) {
-                      final index = value.toInt();
-                      if (index >= 0 && index < _dailySales.length) {
-                        return Text(
-                          DateFormat('MM/dd').format(DateTime.parse(_dailySales[index]['sale_date'])),
-                          style: const TextStyle(fontSize: 10),
-                        );
-                      }
-                      return const Text('');
-                    },
-                  ),
-                ),
-                rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-              ),
-              borderData: FlBorderData(show: false),
-              lineBarsData: [
-                LineChartBarData(
-                  spots: _salesChartSpots,
-                  isCurved: true,
-                  color: Colors.blue,
-                  barWidth: 3,
-                  dotData: const FlDotData(show: true),
-                  belowBarData: BarAreaData(
-                    show: true,
-                    color: Colors.blue.withOpacity(0.1),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 24),
-        Text(
-          _getText('Daily Breakdown', 'Araw-araw na Detalye'),
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 12),
-        ListView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: _dailySales.length,
-          itemBuilder: (context, index) {
-            final sale = _dailySales[index];
-            return Card(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: Colors.blue[100],
-                  child: Text(
-                    DateFormat('dd').format(DateTime.parse(sale['sale_date'])),
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-                title: Text(DateFormat('MMM dd, yyyy').format(DateTime.parse(sale['sale_date']))),
-                subtitle: Text('${sale['transaction_count']} ${_getText('transactions', 'transaksyon')}'),
-                trailing: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      _formatPeso(sale['total_sales']),
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    Text(
-                      _formatPeso(sale['total_profit']),
-                      style: TextStyle(fontSize: 11, color: Colors.green),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-      ],
-    );
-  }
-
-  Widget _buildProfitReport() {
-    if (_dailySales.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Text(
-            _getText('No profit data for this period', 'Walang kita sa panahong ito'),
-            style: TextStyle(color: Colors.grey[600]),
-          ),
-        ),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          _getText('Profit Chart', 'Chart ng Kita'),
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 250,
-          child: LineChart(
-            LineChartData(
-              gridData: const FlGridData(show: true),
-              titlesData: FlTitlesData(
-                leftTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    getTitlesWidget: (value, meta) {
-                      return Text(_formatPeso(value).replaceAll('₱', ''), style: const TextStyle(fontSize: 10));
-                    },
-                  ),
-                ),
-                bottomTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    getTitlesWidget: (value, meta) {
-                      final index = value.toInt();
-                      if (index >= 0 && index < _dailySales.length) {
-                        return Text(
-                          DateFormat('MM/dd').format(DateTime.parse(_dailySales[index]['sale_date'])),
-                          style: const TextStyle(fontSize: 10),
-                        );
-                      }
-                      return const Text('');
-                    },
-                  ),
-                ),
-                rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-              ),
-              borderData: FlBorderData(show: false),
-              lineBarsData: [
-                LineChartBarData(
-                  spots: _profitChartSpots,
-                  isCurved: true,
-                  color: Colors.green,
-                  barWidth: 3,
-                  dotData: const FlDotData(show: true),
-                  belowBarData: BarAreaData(
-                    show: true,
-                    color: Colors.green.withOpacity(0.1),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 24),
-        Text(
-          _getText('Profit vs Expenses', 'Kita vs Gastos'),
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 12),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                _buildComparisonBar(
-                  _getText('Total Profit', 'Kabuuang Kita'),
-                  _totalProfit,
-                  Colors.green,
-                ),
-                const SizedBox(height: 12),
-                _buildComparisonBar(
-                  _getText('Total Expenses', 'Kabuuang Gastos'),
-                  _totalExpenses,
-                  Colors.red,
-                ),
-                const SizedBox(height: 12),
-                Divider(),
-                const SizedBox(height: 8),
-                _buildComparisonBar(
-                  _getText('Net Profit', 'Netong Kita'),
-                  _netProfit,
-                  _netProfit >= 0 ? Colors.green : Colors.red,
-                  isBold: true,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildComparisonBar(String label, double value, Color color, {bool isBold = false}) {
-    final maxValue = (_totalProfit + _totalExpenses) > 0 ? (_totalProfit + _totalExpenses) : 1;
-    final percentage = (value / maxValue) * 100;
-    
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
           children: [
-            Text(label, style: TextStyle(fontWeight: isBold ? FontWeight.bold : FontWeight.normal)),
+            Icon(icon, color: color, size: 24),
+            const SizedBox(height: 8),
             Text(
-              _formatPeso(value),
+              value,
               style: TextStyle(
-                fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
                 color: color,
               ),
             ),
+            Text(
+              title,
+              style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+              textAlign: TextAlign.center,
+            ),
           ],
         ),
-        const SizedBox(height: 4),
-        LinearProgressIndicator(
-          value: percentage / 100,
-          backgroundColor: Colors.grey[200],
-          color: color,
-          minHeight: 8,
-          borderRadius: BorderRadius.circular(4),
-        ),
-      ],
+      ),
     );
   }
 
-  Widget _buildProductsReport() {
-    if (_bestSellers.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Text(
-            _getText('No product sales data for this period', 'Walang benta ng produkto sa panahong ito'),
-            style: TextStyle(color: Colors.grey[600]),
-          ),
-        ),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildInfoRow(String label, String value, Color color) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
-          _getText('Top Selling Products', 'Pinakamabentang Produkto'),
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          label,
+          style: TextStyle(color: Colors.grey[600]),
         ),
-        const SizedBox(height: 12),
-        ..._bestSellers.asMap().entries.map((entry) {
-          final index = entry.key;
-          final product = entry.value;
-          return Card(
-            margin: const EdgeInsets.only(bottom: 8),
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: Colors.green[100],
-                child: Text(
-                  '${index + 1}',
-                  style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green[700]),
-                ),
-              ),
-              title: Text(product['name']),
-              subtitle: Text('${product['quantity_sold']} ${_getText('units sold', 'piraso nabenta')}'),
-              trailing: Text(
-                _formatPeso(product['total_sales']),
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-          );
-        }),
-      ],
-    );
-  }
-
-  Widget _buildExpensesReport() {
-    if (_expenses.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Text(
-            _getText('No expenses for this period', 'Walang gastos sa panahong ito'),
-            style: TextStyle(color: Colors.grey[600]),
-          ),
-        ),
-      );
-    }
-
-    double totalExpenses = _expenses.fold(0, (sum, item) => sum + (item['total_amount'] as double? ?? 0));
-    
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
         Text(
-          _getText('Expenses Breakdown', 'Paghiwa-hiwalay ng Gastos'),
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          value,
+          style: TextStyle(fontWeight: FontWeight.bold, color: color),
         ),
-        const SizedBox(height: 12),
-        ..._expenses.map((expense) {
-          final percentage = (expense['total_amount'] / totalExpenses) * 100;
-          return Card(
-            margin: const EdgeInsets.only(bottom: 8),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        expense['category'],
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      Text(
-                        _formatPeso(expense['total_amount']),
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  LinearProgressIndicator(
-                    value: percentage / 100,
-                    backgroundColor: Colors.grey[200],
-                    color: Colors.red,
-                    minHeight: 6,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${percentage.toStringAsFixed(1)}% (${expense['count']} ${_getText('entries', 'entry')})',
-                    style: TextStyle(fontSize: 11, color: Colors.grey[600]),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }),
       ],
     );
   }

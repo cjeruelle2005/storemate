@@ -208,7 +208,7 @@ class DatabaseHelper {
     }
   }
 
-  // Alias for getAllProducts (for compatibility with existing code)
+  // Alias for getAllProducts (for compatibility)
   Future<List<Map<String, dynamic>>> getAllItems() async {
     return await getAllProducts();
   }
@@ -227,11 +227,6 @@ class DatabaseHelper {
       print('getProduct error: $e');
       return null;
     }
-  }
-
-  // Alias for getProduct (for clarity in POS)
-  Future<Map<String, dynamic>?> getProductById(int id) async {
-    return await getProduct(id);
   }
 
   Future<int> updateProduct({
@@ -377,11 +372,6 @@ class DatabaseHelper {
       print('getCustomer error: $e');
       return null;
     }
-  }
-
-  // Alias for getCustomer (for clarity)
-  Future<Map<String, dynamic>?> getCustomerById(int id) async {
-    return await getCustomer(id);
   }
 
   Future<int> addUtang(int customerId, double amount) async {
@@ -658,12 +648,12 @@ class DatabaseHelper {
         SELECT 
           p.id,
           p.name,
-          SUM(si.quantity) as quantity_sold,
-          SUM(si.total_price) as total_sales
-        FROM sale_items si
-        JOIN products p ON si.product_id = p.id
-        JOIN sales s ON si.sale_id = s.id
-        WHERE date(s.created_at) >= date('now', '-30 days')
+          COALESCE(SUM(si.quantity), 0) as quantity_sold,
+          COALESCE(SUM(si.total_price), 0) as total_sales
+        FROM products p
+        LEFT JOIN sale_items si ON p.id = si.product_id
+        LEFT JOIN sales s ON si.sale_id = s.id
+        WHERE s.created_at IS NULL OR date(s.created_at) >= date('now', '-30 days')
         GROUP BY p.id
         ORDER BY quantity_sold DESC
         LIMIT ?
@@ -840,6 +830,17 @@ class DatabaseHelper {
     } catch (e) {
       print('clearAllData error: $e');
       rethrow;
+    }
+  }
+
+  // ========== DEBUG ==========
+
+  Future<void> debugPrintSales() async {
+    final db = await database;
+    final result = await db.query('sales');
+    print('=== SALES COUNT: ${result.length} ===');
+    for (var sale in result) {
+      print('Sale: ${sale['invoice_number']} - ${sale['final_amount']} - ${sale['created_at']}');
     }
   }
 }
