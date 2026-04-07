@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/database.dart';
+import '../utils/helpers.dart';
 
 class CustomersScreen extends StatefulWidget {
   final String language;
@@ -17,7 +18,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
   List<Map<String, dynamic>> _customers = [];
   bool _isLoading = true;
   String _searchQuery = '';
-  String _filterType = 'all'; // all, has_balance, zero_balance
+  String _filterType = 'all';
 
   @override
   void initState() {
@@ -49,10 +50,6 @@ class _CustomersScreenState extends State<CustomersScreen> {
     return widget.language == 'en' ? en : tl;
   }
 
-  String _formatPeso(double amount) {
-    return NumberFormat.currency(locale: 'en_PH', symbol: '₱').format(amount);
-  }
-
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
@@ -61,7 +58,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
 
   List<Map<String, dynamic>> get _filteredCustomers {
     var filtered = _customers;
-
+    
     if (_searchQuery.isNotEmpty) {
       filtered = filtered.where((customer) {
         final name = customer['name'].toString().toLowerCase();
@@ -70,15 +67,15 @@ class _CustomersScreenState extends State<CustomersScreen> {
             phone.contains(_searchQuery.toLowerCase());
       }).toList();
     }
-
+    
     if (_filterType == 'has_balance') {
       filtered = filtered.where((c) => (c['balance'] as double) > 0).toList();
     } else if (_filterType == 'zero_balance') {
       filtered = filtered.where((c) => (c['balance'] as double) == 0).toList();
     }
-
+    
     filtered.sort((a, b) => (b['balance'] as double).compareTo(a['balance'] as double));
-
+    
     return filtered;
   }
 
@@ -173,7 +170,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              '${_getText('Current Balance', 'Kasalukuyang Utang')}: ${_formatPeso(customer['balance'])}',
+              '${_getText('Current Balance', 'Kasalukuyang Utang')}: ${formatPeso(customer['balance'])}',
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
@@ -230,7 +227,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              '${_getText('Current Balance', 'Kasalukuyang Utang')}: ${_formatPeso(remainingBalance)}',
+              '${_getText('Current Balance', 'Kasalukuyang Utang')}: ${formatPeso(remainingBalance)}',
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
@@ -317,8 +314,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
         content: Text(
           hasBalance
               ? _getText(
-                  'Customer "${customer['name']}" still has a balance of ${_formatPeso(customer['balance'])}. Delete anyway?',
-                  'Ang customer na "${customer['name']}" ay may utang na ${_formatPeso(customer['balance'])}. Burahin pa rin?',
+                  'Customer "${customer['name']}" still has a balance of ${formatPeso(customer['balance'])}. Delete anyway?',
+                  'Ang customer na "${customer['name']}" ay may utang na ${formatPeso(customer['balance'])}. Burahin pa rin?',
                 )
               : _getText(
                   'Are you sure you want to delete "${customer['name']}"?',
@@ -387,7 +384,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                     children: [
                       _buildSummaryItem(
                         label: _getText('Total Utang', 'Kabuuang Utang'),
-                        value: _formatPeso(_totalUtang),
+                        value: formatPeso(_totalUtang),
                         color: Colors.red,
                       ),
                       Container(
@@ -529,7 +526,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              '${_getText('Balance', 'Utang')}: ${_formatPeso(balance)}',
+                              '${_getText('Balance', 'Utang')}: ${formatPeso(balance)}',
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,

@@ -151,6 +151,12 @@ class _PosScreenState extends State<PosScreen> {
     });
   }
 
+  void _clearCart() {
+    setState(() {
+      _cart.clear();
+    });
+  }
+
   double get _cartTotal {
     double total = 0;
     for (var item in _cart) {
@@ -207,10 +213,8 @@ class _PosScreenState extends State<PosScreen> {
 
       double totalProfit = 0;
       for (var item in _cart) {
-        // Get product safely
         final product = await _db.getProduct(item['id']);
         
-        // Safe extraction of values
         double costPrice = 0;
         int currentStock = 0;
         
@@ -276,16 +280,9 @@ class _PosScreenState extends State<PosScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Center(
-                child: Icon(Icons.store, size: 48, color: Colors.green),
-              ),
+              const Center(child: Icon(Icons.store, size: 48, color: Colors.green)),
               const SizedBox(height: 8),
-              Center(
-                child: Text(
-                  _getText('TinderoOS', 'TinderoOS'),
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-                ),
-              ),
+              Center(child: Text('TinderoOS', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18))),
               const Divider(),
               Text('${_getText('Invoice', 'Invoice')}: $invoiceNumber'),
               Text('${_getText('Date', 'Petsa')}: ${DateFormat('MMM dd, yyyy hh:mm a').format(DateTime.now())}'),
@@ -310,12 +307,7 @@ class _PosScreenState extends State<PosScreen> {
                 ],
               ),
               const SizedBox(height: 8),
-              Center(
-                child: Text(
-                  _getText('Thank you!', 'Salamat!'),
-                  style: const TextStyle(fontSize: 12),
-                ),
-              ),
+              Center(child: Text(_getText('Thank you!', 'Salamat!'), style: const TextStyle(fontSize: 12))),
             ],
           ),
         ),
@@ -362,40 +354,21 @@ class _PosScreenState extends State<PosScreen> {
                       ),
                       child: Column(
                         children: [
-                          Text(
-                            _getText('Total Amount', 'Kabuuang Halaga'),
-                            style: TextStyle(color: Colors.grey[600]),
-                          ),
-                          Text(
-                            _formatPeso(_cartTotal),
-                            style: const TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.green,
-                            ),
-                          ),
+                          Text(_getText('Total Amount', 'Kabuuang Halaga'), style: TextStyle(color: Colors.grey[600])),
+                          Text(_formatPeso(_cartTotal), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.green)),
                         ],
                       ),
                     ),
                     const SizedBox(height: 16),
-                    Text(
-                      _getText('Payment Method', 'Paraan ng Pagbabayad'),
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
+                    Text(_getText('Payment Method', 'Paraan ng Pagbabayad'), style: const TextStyle(fontWeight: FontWeight.bold)),
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        Expanded(
-                          child: _buildPaymentMethodChip('cash', 'Cash', Icons.money, setDialogState),
-                        ),
+                        Expanded(child: _buildPaymentMethodChip('cash', 'Cash', Icons.money, setDialogState)),
                         const SizedBox(width: 8),
-                        Expanded(
-                          child: _buildPaymentMethodChip('gcash', 'GCash', Icons.phone_android, setDialogState),
-                        ),
+                        Expanded(child: _buildPaymentMethodChip('gcash', 'GCash', Icons.phone_android, setDialogState)),
                         const SizedBox(width: 8),
-                        Expanded(
-                          child: _buildPaymentMethodChip('utang', 'Utang', Icons.note, setDialogState),
-                        ),
+                        Expanded(child: _buildPaymentMethodChip('utang', 'Utang', Icons.note, setDialogState)),
                       ],
                     ),
                     if (_selectedPaymentMethod == 'utang') ...[
@@ -407,22 +380,13 @@ class _PosScreenState extends State<PosScreen> {
                           border: const OutlineInputBorder(),
                         ),
                         items: [
-                          const DropdownMenuItem<int>(
-                            value: null,
-                            child: Text('Select customer...'),
-                          ),
-                          ..._customers.map((customer) {
-                            return DropdownMenuItem<int>(
-                              value: customer['id'],
-                              child: Text('${customer['name']} (${_formatPeso(customer['balance'])})'),
-                            );
-                          }),
+                          const DropdownMenuItem<int>(value: null, child: Text('Select customer...')),
+                          ..._customers.map((customer) => DropdownMenuItem<int>(
+                            value: customer['id'],
+                            child: Text('${customer['name']} (${_formatPeso(customer['balance'])})'),
+                          )),
                         ],
-                        onChanged: (value) {
-                          setDialogState(() {
-                            _selectedCustomerId = value;
-                          });
-                        },
+                        onChanged: (value) => setDialogState(() => _selectedCustomerId = value),
                       ),
                     ],
                     if (_selectedPaymentMethod == 'cash') ...[
@@ -435,19 +399,14 @@ class _PosScreenState extends State<PosScreen> {
                           prefixIcon: const Icon(Icons.attach_money),
                         ),
                         keyboardType: TextInputType.number,
-                        onChanged: (value) {
-                          setDialogState(() {});
-                        },
+                        onChanged: (value) => setDialogState(() {}),
                       ),
                       if (paymentAmount > 0)
                         Padding(
                           padding: const EdgeInsets.only(top: 8),
                           child: Text(
                             '${_getText('Change', 'Sukli')}: ${_formatPeso(change)}',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: change >= 0 ? Colors.green : Colors.red,
-                            ),
+                            style: TextStyle(fontWeight: FontWeight.bold, color: change >= 0 ? Colors.green : Colors.red),
                           ),
                         ),
                     ],
@@ -456,17 +415,8 @@ class _PosScreenState extends State<PosScreen> {
               ),
             ),
             actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text(_getText('Cancel', 'Kanselahin')),
-              ),
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  _processSale();
-                },
-                child: Text(_getText('Confirm', 'Kumpirma')),
-              ),
+              TextButton(onPressed: () => Navigator.pop(context), child: Text(_getText('Cancel', 'Kanselahin'))),
+              ElevatedButton(onPressed: () { Navigator.pop(context); _processSale(); }, child: Text(_getText('Confirm', 'Kumpirma'))),
             ],
           );
         },
@@ -477,20 +427,13 @@ class _PosScreenState extends State<PosScreen> {
   Widget _buildPaymentMethodChip(String method, String label, IconData icon, StateSetter setDialogState) {
     bool isSelected = _selectedPaymentMethod == method;
     return FilterChip(
-      label: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 16, color: isSelected ? Colors.white : Colors.grey),
-          const SizedBox(width: 4),
-          Text(label),
-        ],
-      ),
+      label: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Icon(icon, size: 16, color: isSelected ? Colors.white : Colors.grey),
+        const SizedBox(width: 4),
+        Text(label),
+      ]),
       selected: isSelected,
-      onSelected: (selected) {
-        setDialogState(() {
-          _selectedPaymentMethod = method;
-        });
-      },
+      onSelected: (selected) => setDialogState(() => _selectedPaymentMethod = method),
       backgroundColor: Colors.grey[200],
       selectedColor: Colors.green,
       labelStyle: TextStyle(color: isSelected ? Colors.white : Colors.black),
@@ -502,18 +445,17 @@ class _PosScreenState extends State<PosScreen> {
     return Scaffold(
       body: Column(
         children: [
+          // App Bar
           AppBar(
             title: Text(_getText('Point of Sale', 'Benta')),
             backgroundColor: Colors.green,
             foregroundColor: Colors.white,
             actions: [
-              IconButton(
-                icon: const Icon(Icons.refresh),
-                onPressed: _loadData,
-              ),
+              IconButton(icon: const Icon(Icons.refresh), onPressed: _loadData),
             ],
           ),
           
+          // Search and Category Filter
           Padding(
             padding: const EdgeInsets.all(12),
             child: Column(
@@ -522,9 +464,7 @@ class _PosScreenState extends State<PosScreen> {
                   decoration: InputDecoration(
                     hintText: _getText('Search product...', 'Maghanap ng produkto...'),
                     prefixIcon: const Icon(Icons.search),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     filled: true,
                     fillColor: Colors.grey[50],
                   ),
@@ -554,9 +494,7 @@ class _PosScreenState extends State<PosScreen> {
                         },
                         backgroundColor: Colors.grey[200],
                         selectedColor: Colors.green,
-                        labelStyle: TextStyle(
-                          color: isSelected ? Colors.white : Colors.black,
-                        ),
+                        labelStyle: TextStyle(color: isSelected ? Colors.white : Colors.black),
                       );
                     },
                   ),
@@ -565,17 +503,13 @@ class _PosScreenState extends State<PosScreen> {
             ),
           ),
           
+          // Products Grid
           Expanded(
             flex: 3,
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : _filteredProducts.isEmpty
-                    ? Center(
-                        child: Text(
-                          _getText('No products found', 'Walang nakitang produkto'),
-                          style: TextStyle(color: Colors.grey[600]),
-                        ),
-                      )
+                    ? Center(child: Text(_getText('No products found', 'Walang nakitang produkto'), style: TextStyle(color: Colors.grey[600])))
                     : GridView.builder(
                         padding: const EdgeInsets.all(8),
                         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -592,117 +526,76 @@ class _PosScreenState extends State<PosScreen> {
                       ),
           ),
           
+          // Cart Section - COMPACT VERSION (smaller box)
           Container(
             decoration: BoxDecoration(
               color: Colors.white,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.grey.withOpacity(0.3),
-                  blurRadius: 8,
-                  offset: const Offset(0, -2),
-                ),
-              ],
+              boxShadow: [BoxShadow(color: Colors.grey.withOpacity(0.2), blurRadius: 4, offset: const Offset(0, -2))],
             ),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
+                // Cart Header
                 Padding(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        _getText('Cart', 'Cart'),
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                      Text(_getText('Cart', 'Cart'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
                       if (_cart.isNotEmpty)
                         TextButton(
-                          onPressed: () {
-                            setState(() {
-                              _cart.clear();
-                            });
-                          },
-                          child: Text(
-                            _getText('Clear', 'Burahin'),
-                            style: const TextStyle(color: Colors.red),
-                          ),
+                          onPressed: _clearCart,
+                          child: Text(_getText('Clear', 'Burahin'), style: const TextStyle(color: Colors.red, fontSize: 11)),
                         ),
                     ],
                   ),
                 ),
                 
+                // Cart Items - Compact
                 Container(
-                  constraints: const BoxConstraints(maxHeight: 200),
+                  constraints: const BoxConstraints(maxHeight: 100),
                   child: _cart.isEmpty
                       ? Padding(
-                          padding: const EdgeInsets.all(32),
-                          child: Center(
-                            child: Text(
-                              _getText('Cart is empty', 'Walang laman ang cart'),
-                              style: TextStyle(color: Colors.grey[500]),
-                            ),
-                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Center(child: Text(_getText('Cart is empty', 'Walang laman ang cart'), style: TextStyle(color: Colors.grey[500], fontSize: 11))),
                         )
                       : ListView.builder(
                           shrinkWrap: true,
                           itemCount: _cart.length,
                           itemBuilder: (context, index) {
                             final item = _cart[index];
-                            return ListTile(
-                              dense: true,
-                              leading: CircleAvatar(
-                                backgroundColor: Colors.green[100],
-                                child: Text(
-                                  (item['quantity'] as num).toInt().toString(),
-                                  style: const TextStyle(fontWeight: FontWeight.bold),
-                                ),
-                              ),
-                              title: Text(item['name']),
-                              subtitle: Text('${_formatPeso((item['price'] as num).toDouble())} each'),
-                              trailing: SizedBox(
-                                width: 120,
-                                child: Row(
-                                  children: [
-                                    IconButton(
-                                      icon: const Icon(Icons.remove, size: 20),
-                                      onPressed: () => _updateQuantity(index, -1),
-                                      constraints: const BoxConstraints(),
-                                      padding: EdgeInsets.zero,
-                                    ),
-                                    Text(
-                                      (item['quantity'] as num).toInt().toString(),
-                                      style: const TextStyle(fontWeight: FontWeight.bold),
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(Icons.add, size: 20),
-                                      onPressed: () => _updateQuantity(index, 1),
-                                      constraints: const BoxConstraints(),
-                                      padding: EdgeInsets.zero,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    IconButton(
-                                      icon: const Icon(Icons.delete, size: 20, color: Colors.red),
-                                      onPressed: () => _removeFromCart(index),
-                                      constraints: const BoxConstraints(),
-                                      padding: EdgeInsets.zero,
-                                    ),
-                                  ],
-                                ),
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 24,
+                                    height: 24,
+                                    decoration: BoxDecoration(color: Colors.green[100], borderRadius: BorderRadius.circular(4)),
+                                    child: Center(child: Text((item['quantity'] as num).toInt().toString(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11))),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(child: Text(item['name'], style: const TextStyle(fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                                  Text(_formatPeso((item['total'] as num).toDouble()), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                                  IconButton(
+                                    icon: const Icon(Icons.delete_outline, size: 16, color: Colors.red),
+                                    onPressed: () => _removeFromCart(index),
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(),
+                                  ),
+                                ],
                               ),
                             );
                           },
                         ),
                 ),
                 
+                // Cart Total and Checkout Button
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
                     color: Colors.grey[50],
-                    border: Border(
-                      top: BorderSide(color: Colors.grey[300]!),
-                    ),
+                    border: Border(top: BorderSide(color: Colors.grey[200]!)),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -710,28 +603,18 @@ class _PosScreenState extends State<PosScreen> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            _getText('Total', 'Kabuuan'),
-                            style: TextStyle(color: Colors.grey[600]),
-                          ),
-                          Text(
-                            _formatPeso(_cartTotal),
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.green,
-                            ),
-                          ),
+                          Text(_getText('Total', 'Kabuuan'), style: TextStyle(color: Colors.grey[600], fontSize: 10)),
+                          Text(_formatPeso(_cartTotal), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.green)),
                         ],
                       ),
                       ElevatedButton.icon(
                         onPressed: _cart.isEmpty ? null : _showCheckoutDialog,
-                        icon: const Icon(Icons.payment),
-                        label: Text(_getText('Checkout', 'Magbayad')),
+                        icon: const Icon(Icons.payment, size: 16),
+                        label: Text(_getText('Checkout', 'Magbayad'), style: const TextStyle(fontSize: 12)),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.green,
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         ),
                       ),
                     ],
@@ -752,75 +635,37 @@ class _PosScreenState extends State<PosScreen> {
     
     return Card(
       elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       child: InkWell(
         onTap: isOutOfStock ? null : () => _addToCart(product),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         child: Stack(
           children: [
             Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(10),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    Icons.inventory,
-                    size: 40,
-                    color: isOutOfStock ? Colors.grey : Colors.green,
-                  ),
+                  Icon(Icons.inventory, size: 36, color: isOutOfStock ? Colors.grey : Colors.green),
                   const SizedBox(height: 8),
-                  Text(
-                    product['name'],
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      color: isOutOfStock ? Colors.grey : Colors.black,
-                    ),
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  Text(product['name'], style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: isOutOfStock ? Colors.grey : Colors.black), textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 4),
-                  Text(
-                    _formatPeso(sellingPrice),
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.green[700],
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${_getText('Stock', 'Stock')}: $stock',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: isOutOfStock ? Colors.red : Colors.grey[600],
-                    ),
-                  ),
+                  Text(_formatPeso(sellingPrice), style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.green[700])),
+                  Text('${_getText('Stock', 'Stock')}: $stock', style: TextStyle(fontSize: 10, color: isOutOfStock ? Colors.red : Colors.grey[600])),
                 ],
               ),
             ),
             if (isOutOfStock)
               Positioned.fill(
                 child: Container(
-                  decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.5),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+                  decoration: BoxDecoration(color: Colors.black.withOpacity(0.5), borderRadius: BorderRadius.circular(10)),
                   child: Center(
                     child: Transform.rotate(
                       angle: -0.5,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         color: Colors.red,
-                        child: Text(
-                          _getText('OUT OF STOCK', 'WALANG STOCK'),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 10,
-                          ),
-                        ),
+                        child: Text(_getText('OUT OF STOCK', 'WALANG STOCK'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 9)),
                       ),
                     ),
                   ),
