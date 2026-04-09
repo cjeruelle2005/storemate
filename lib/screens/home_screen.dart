@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/database.dart';
+import '../utils/helpers.dart';
 
 class HomeScreen extends StatefulWidget {
   final String language;
@@ -15,9 +16,9 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final DatabaseHelper _db = DatabaseHelper.instance;
   
-  // Dashboard data
   double _totalUtang = 0;
   double _todaySales = 0;
+  double _todayProfit = 0;
   int _lowStockCount = 0;
   int _totalProducts = 0;
   int _totalCustomers = 0;
@@ -39,13 +40,15 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final totalUtang = await _db.getTotalUtang();
       final todaySales = await _db.getTodaySales();
+      final todayProfit = await _db.getTodayProfit();
       final lowStock = await _db.getLowStockItems();
-      final allProducts = await _db.getAllItems();
+      final allProducts = await _db.getAllProducts();
       final allCustomers = await _db.getAllCustomers();
 
       setState(() {
         _totalUtang = totalUtang;
         _todaySales = todaySales;
+        _todayProfit = todayProfit;
         _lowStockCount = lowStock.length;
         _totalProducts = allProducts.length;
         _totalCustomers = allCustomers.length;
@@ -64,10 +67,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return widget.language == 'en' ? en : tl;
   }
 
-  String _formatPeso(double amount) {
-    return NumberFormat.currency(locale: 'en_PH', symbol: '₱').format(amount);
-  }
-
   void _navigateToTab(int index) {
     if (widget.onNavigate != null) {
       widget.onNavigate!(index);
@@ -81,7 +80,6 @@ class _HomeScreenState extends State<HomeScreen> {
         onRefresh: _loadDashboardData,
         child: CustomScrollView(
           slivers: [
-            // App Bar
             SliverAppBar(
               title: Text(_getText('Dashboard', 'Dashboard')),
               floating: true,
@@ -95,13 +93,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
             ),
-
-            // Main Content
             SliverPadding(
               padding: const EdgeInsets.all(16),
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
-                  // Error Message
                   if (_errorMessage != null)
                     Container(
                       padding: const EdgeInsets.all(12),
@@ -123,13 +118,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                     ),
-
-                  // Loading Indicator
                   if (_isLoading)
                     const Center(child: CircularProgressIndicator()),
-
                   if (!_isLoading) ...[
-                    // Welcome Card
                     Card(
                       elevation: 4,
                       shape: RoundedRectangleBorder(
@@ -165,16 +156,13 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                     ),
-
                     const SizedBox(height: 16),
-
-                    // Stats Row 1
                     Row(
                       children: [
                         Expanded(
                           child: _buildStatCard(
                             title: _getText('Total Utang', 'Kabuuang Utang'),
-                            value: _formatPeso(_totalUtang),
+                            value: formatPeso(_totalUtang),
                             icon: Icons.people,
                             color: Colors.red,
                             onTap: () => _navigateToTab(3),
@@ -184,20 +172,27 @@ class _HomeScreenState extends State<HomeScreen> {
                         Expanded(
                           child: _buildStatCard(
                             title: _getText("Today's Sales", 'Benta Ngayon'),
-                            value: _formatPeso(_todaySales),
+                            value: formatPeso(_todaySales),
                             icon: Icons.receipt,
-                            color: Colors.green,
+                            color: Colors.blue,
                             onTap: () => _navigateToTab(4),
                           ),
                         ),
                       ],
                     ),
-
                     const SizedBox(height: 12),
-
-                    // Stats Row 2
                     Row(
                       children: [
+                        Expanded(
+                          child: _buildStatCard(
+                            title: _getText("Today's Profit", 'Kita Ngayon'),
+                            value: formatPeso(_todayProfit),
+                            icon: Icons.trending_up,
+                            color: Colors.green,
+                            onTap: () => _navigateToTab(4),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: _buildStatCard(
                             title: _getText('Low Stock', 'Konti na lang'),
@@ -207,77 +202,33 @@ class _HomeScreenState extends State<HomeScreen> {
                             onTap: () => _navigateToTab(2),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
                         Expanded(
                           child: _buildStatCard(
                             title: _getText('Products', 'Produkto'),
                             value: _totalProducts.toString(),
                             icon: Icons.inventory,
-                            color: Colors.blue,
+                            color: Colors.purple,
                             onTap: () => _navigateToTab(2),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _buildStatCard(
+                            title: _getText('Customers', 'Customer'),
+                            value: _totalCustomers.toString(),
+                            icon: Icons.people_outline,
+                            color: Colors.teal,
+                            onTap: () => _navigateToTab(3),
                           ),
                         ),
                       ],
                     ),
-
-                    const SizedBox(height: 12),
-
-                    // Customers Card
-                    InkWell(
-                      onTap: () => _navigateToTab(3),
-                      child: Card(
-                        elevation: 2,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: Colors.purple.withOpacity(0.1),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: const Icon(
-                                  Icons.people_outline,
-                                  color: Colors.purple,
-                                  size: 28,
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      _getText('Total Customers', 'Kabuuang Customer'),
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        color: Colors.grey[600],
-                                      ),
-                                    ),
-                                    Text(
-                                      _totalCustomers.toString(),
-                                      style: const TextStyle(
-                                        fontSize: 24,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Icon(Icons.chevron_right, color: Colors.grey[400]),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-
                     const SizedBox(height: 24),
-
-                    // Quick Actions Title
                     Text(
                       _getText('Quick Actions', 'Mabilis na Aksyon'),
                       style: const TextStyle(
@@ -286,8 +237,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-
-                    // Quick Actions Grid
                     GridView.count(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
@@ -322,7 +271,6 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ],
                     ),
-
                     const SizedBox(height: 80),
                   ],
                 ]),
