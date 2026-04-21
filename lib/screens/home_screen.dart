@@ -6,7 +6,6 @@ import '../utils/helpers.dart';
 class HomeScreen extends StatefulWidget {
   final String language;
   final Function(int)? onNavigate;
-
   const HomeScreen({super.key, required this.language, this.onNavigate});
 
   @override
@@ -22,6 +21,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int _lowStockCount = 0;
   int _totalProducts = 0;
   int _totalCustomers = 0;
+  List<Map<String, dynamic>> _recentSales = [];
   bool _isLoading = true;
   String? _errorMessage;
 
@@ -44,6 +44,8 @@ class _HomeScreenState extends State<HomeScreen> {
       final lowStock = await _db.getLowStockItems();
       final allProducts = await _db.getAllProducts();
       final allCustomers = await _db.getAllCustomers();
+      final allSales = await _db.getAllSales();
+      final recent = allSales.take(5).toList();
 
       setState(() {
         _totalUtang = totalUtang;
@@ -52,6 +54,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _lowStockCount = lowStock.length;
         _totalProducts = allProducts.length;
         _totalCustomers = allCustomers.length;
+        _recentSales = recent;
         _isLoading = false;
       });
     } catch (e) {
@@ -119,12 +122,17 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   if (_isLoading)
-                    const Center(child: CircularProgressIndicator()),
-                  if (!_isLoading) ...[
-                    Card(
-                      elevation: 4,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                    const Center(child: CircularProgressIndicator())
+                  else ...[
+                    // Welcome Card with gradient
+                    Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Colors.green.shade700, Colors.green.shade500],
+                        ),
+                        borderRadius: BorderRadius.circular(20),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.all(20),
@@ -139,6 +147,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               style: const TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.bold,
+                                color: Colors.white,
                               ),
                             ),
                             const SizedBox(height: 8),
@@ -149,7 +158,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               style: TextStyle(
                                 fontSize: 14,
-                                color: Colors.grey[600],
+                                color: Colors.white.withOpacity(0.9),
                               ),
                             ),
                           ],
@@ -228,6 +237,26 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 24),
+                    Text(
+                      _getText('Recent Transactions', 'Kamakailang Transaksyon'),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (_recentSales.isEmpty)
+                      Container(
+                        padding: const EdgeInsets.all(32),
+                        alignment: Alignment.center,
+                        child: Text(
+                          _getText('No recent transactions', 'Walang kamakailang transaksyon'),
+                          style: TextStyle(color: Colors.grey[600]),
+                        ),
+                      )
+                    else
+                      ..._recentSales.map((sale) => _buildRecentTransactionTile(sale)),
                     const SizedBox(height: 24),
                     Text(
                       _getText('Quick Actions', 'Mabilis na Aksyon'),
@@ -322,6 +351,34 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildRecentTransactionTile(Map<String, dynamic> sale) {
+    final date = DateTime.parse(sale['created_at']);
+    final amount = sale['final_amount'] as double? ?? 0;
+    final customer = sale['customer_name'] ?? _getText('Guest', 'Panauhin');
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: Colors.green[100],
+          child: Icon(Icons.receipt, color: Colors.green[700]),
+        ),
+        title: Text(
+          '#${sale['invoice_number']}',
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        subtitle: Text(
+          '${DateFormat('MMM dd, hh:mm a').format(date)} • $customer',
+          style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+        ),
+        trailing: Text(
+          formatPeso(amount),
+          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green),
+        ),
+        onTap: () => _navigateToTab(4),
       ),
     );
   }

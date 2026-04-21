@@ -88,7 +88,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       map[date]!['count'] = (map[date]!['count'] as int) + 1;
     }
     // Sort descending
-    final sortedKeys = map.keys.toList()..sort((a,b) => b.compareTo(a));
+    final sortedKeys = map.keys.toList()..sort((a, b) => b.compareTo(a));
     final sorted = <String, Map<String, dynamic>>{};
     for (var k in sortedKeys) sorted[k] = map[k]!;
     return sorted;
@@ -227,7 +227,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
                     const SizedBox(height: 24),
 
-                    // Inventory status (low stock)
+                    // Low stock items list
                     Text(_getText('Low Stock Items', 'Konti na lang'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 12),
                     if (_products.where((p) => (p['stock'] as int) <= (p['reorder_level'] as int)).isEmpty)

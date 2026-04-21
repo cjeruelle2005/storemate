@@ -69,8 +69,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   Map<String, double> get _categoryTotals {
     final Map<String, double> totals = {};
     for (var e in _filteredExpenses) {
-      final cat = e['category'];
-      totals[cat] = (totals[cat] ?? 0) + (e['amount'] as double);
+      totals[e['category']] = (totals[e['category']] ?? 0) + (e['amount'] as double);
     }
     return totals;
   }
@@ -93,14 +92,24 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                 children: [
                   DropdownButtonFormField<String>(
                     value: selectedCat,
-                    decoration: InputDecoration(labelText: _getText('Category', 'Kategorya')),
-                    items: _categories.skip(1).map((c) => DropdownMenuItem(value: c, child: Text(_getText(c, _getTagalogCategory(c))))).toList(),
+                    decoration: InputDecoration(
+                      labelText: _getText('Category', 'Kategorya'),
+                      border: const OutlineInputBorder(),
+                    ),
+                    items: _categories.skip(1).map((c) => DropdownMenuItem(
+                      value: c,
+                      child: Text(_getText(c, _getTagalogCategory(c))),
+                    )).toList(),
                     onChanged: (v) => setStateDialog(() => selectedCat = v!),
                   ),
                   const SizedBox(height: 8),
                   TextField(
                     controller: amountCtrl,
-                    decoration: InputDecoration(labelText: _getText('Amount (₱)', 'Halaga (₱)'), prefixIcon: Icon(Icons.attach_money)),
+                    decoration: InputDecoration(
+                      labelText: _getText('Amount (₱)', 'Halaga (₱)'),
+                      prefixIcon: const Icon(Icons.attach_money),
+                      border: const OutlineInputBorder(),
+                    ),
                     keyboardType: TextInputType.number,
                   ),
                   const SizedBox(height: 8),
@@ -119,12 +128,22 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                     },
                   ),
                   const SizedBox(height: 8),
-                  TextField(controller: notesCtrl, decoration: InputDecoration(labelText: _getText('Notes (Optional)', 'Paalala (Opsyonal)')), maxLines: 2),
+                  TextField(
+                    controller: notesCtrl,
+                    decoration: InputDecoration(
+                      labelText: _getText('Notes (Optional)', 'Paalala (Opsyonal)'),
+                      border: const OutlineInputBorder(),
+                    ),
+                    maxLines: 2,
+                  ),
                 ],
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_getText('Cancel', 'Kanselahin'))),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(_getText('Cancel', 'Kanselahin')),
+              ),
               ElevatedButton(
                 onPressed: () async {
                   final amount = double.tryParse(amountCtrl.text);
@@ -132,7 +151,12 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                     _showMessage(_getText('Enter valid amount', 'Maglagay ng tamang halaga'));
                     return;
                   }
-                  await _db.addExpense(category: selectedCat, amount: amount, date: selectedDate, notes: notesCtrl.text.trim().isEmpty ? null : notesCtrl.text.trim());
+                  await _db.addExpense(
+                    category: selectedCat,
+                    amount: amount,
+                    date: selectedDate,
+                    notes: notesCtrl.text.trim().isEmpty ? null : notesCtrl.text.trim(),
+                  );
                   Navigator.pop(ctx);
                   _showMessage(_getText('Expense added', 'Naidagdag ang gastos'));
                   _loadExpenses();
@@ -153,7 +177,10 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         title: Text(_getText('Delete Expense', 'Burahin ang Gastos')),
         content: Text(_getText('Delete this expense?', 'Burahin ang gastos na ito?')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_getText('Cancel', 'Kanselahin'))),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(_getText('Cancel', 'Kanselahin')),
+          ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () async {
@@ -189,11 +216,11 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   Widget build(BuildContext context) {
     final filtered = _filteredExpenses;
     final catTotals = _categoryTotals;
+    final total = _totalExpenses;
     return Scaffold(
       appBar: AppBar(
         title: Text(_getText('Expenses', 'Gastos')),
         centerTitle: true,
-        // No add icon in AppBar – moved to FAB
       ),
       body: Column(
         children: [
@@ -234,16 +261,16 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                     const Icon(Icons.calendar_month),
                     const SizedBox(width: 8),
                     Text('${_getText('Month', 'Buwan')}: '),
-                    DropdownButton(
+                    DropdownButton<int>(
                       value: _selectedDate.month,
                       items: List.generate(12, (i) => DropdownMenuItem(value: i+1, child: Text(DateFormat('MMMM').format(DateTime(2000, i+1, 1))))),
-                      onChanged: (v) => setState(() => _selectedDate = DateTime(_selectedDate.year, v as int, 1)),
+                      onChanged: (v) => setState(() => _selectedDate = DateTime(_selectedDate.year, v!, 1)),
                     ),
                     const SizedBox(width: 8),
-                    DropdownButton(
+                    DropdownButton<int>(
                       value: _selectedDate.year,
                       items: List.generate(5, (i) => DropdownMenuItem(value: DateTime.now().year - i, child: Text((DateTime.now().year - i).toString()))),
-                      onChanged: (v) => setState(() => _selectedDate = DateTime(v as int, _selectedDate.month, 1)),
+                      onChanged: (v) => setState(() => _selectedDate = DateTime(v!, _selectedDate.month, 1)),
                     ),
                   ],
                 ),
@@ -258,7 +285,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(_getText('Total for this month', 'Kabuuan ng buwang ito'), style: const TextStyle(fontWeight: FontWeight.bold)),
-                  Text(formatPeso(_totalExpenses), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.red)),
+                  Text(formatPeso(total), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.red)),
                 ],
               ),
             ),
@@ -288,7 +315,16 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : filtered.isEmpty
-                    ? Center(child: Text(_getText('No expenses for this month', 'Walang gastos sa buwang ito')))
+                    ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.money_off, size: 64, color: Colors.grey[400]),
+                            const SizedBox(height: 16),
+                            Text(_getText('No expenses for this month', 'Walang gastos sa buwang ito')),
+                          ],
+                        ),
+                      )
                     : ListView.builder(
                         padding: const EdgeInsets.all(12),
                         itemCount: filtered.length,

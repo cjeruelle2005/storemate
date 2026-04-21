@@ -72,59 +72,52 @@ class _TransactionScreenState extends State<TransactionScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('${_getText('Sale Details', 'Detalye ng Benta')} #${sale['invoice_number']}'),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(_getText('Date', 'Petsa'), style: const TextStyle(fontWeight: FontWeight.bold)),
-                Text(DateFormat('MMM dd, yyyy hh:mm a').format(DateTime.parse(sale['created_at']))),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_getText('Date', 'Petsa'), style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text(DateFormat('MMM dd, yyyy hh:mm a').format(DateTime.parse(sale['created_at']))),
+              if (sale['customer_name'] != null && sale['customer_name'].toString().isNotEmpty) ...[
                 const SizedBox(height: 8),
-                if (sale['customer_name'] != null && sale['customer_name'].toString().isNotEmpty)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(_getText('Customer', 'Customer'), style: const TextStyle(fontWeight: FontWeight.bold)),
-                      Text(sale['customer_name']),
-                      const SizedBox(height: 8),
-                    ],
-                  ),
-                Text(_getText('Items', 'Mga Produkto'), style: const TextStyle(fontWeight: FontWeight.bold)),
-                const Divider(),
-                ...items.map((item) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('${item['quantity']}x ${item['product_id']}'), // You can join with product name if needed
-                      Text(formatPeso(item['total_price'])),
-                    ],
-                  ),
-                )),
-                const Divider(),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(_getText('Total', 'Kabuuan'), style: const TextStyle(fontWeight: FontWeight.bold)),
-                    Text(formatPeso(sale['final_amount']), style: const TextStyle(fontWeight: FontWeight.bold)),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(_getText('Profit', 'Kita'), style: const TextStyle(fontWeight: FontWeight.bold)),
-                    Text(formatPeso(sale['profit']), style: const TextStyle(color: Colors.green)),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text('${_getText('Payment', 'Bayad')}: ${sale['payment_method'].toUpperCase()}'),
-                if (sale['notes'] != null && sale['notes'].toString().isNotEmpty)
-                  Text('${_getText('Notes', 'Paalala')}: ${sale['notes']}'),
+                Text(_getText('Customer', 'Customer'), style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text(sale['customer_name']),
               ],
-            ),
+              const SizedBox(height: 8),
+              Text(_getText('Items', 'Mga Produkto'), style: const TextStyle(fontWeight: FontWeight.bold)),
+              const Divider(),
+              ...items.map((item) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('${item['quantity']}x ${item['product_id']}'), // product name can be joined later
+                    Text(formatPeso(item['total_price'])),
+                  ],
+                ),
+              )),
+              const Divider(),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(_getText('Total', 'Kabuuan'), style: const TextStyle(fontWeight: FontWeight.bold)),
+                  Text(formatPeso(sale['final_amount']), style: const TextStyle(fontWeight: FontWeight.bold)),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(_getText('Profit', 'Kita'), style: const TextStyle(fontWeight: FontWeight.bold)),
+                  Text(formatPeso(sale['profit']), style: const TextStyle(color: Colors.green)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text('${_getText('Payment', 'Bayad')}: ${sale['payment_method'].toUpperCase()}'),
+              if (sale['notes'] != null && sale['notes'].toString().isNotEmpty)
+                Text('${_getText('Notes', 'Paalala')}: ${sale['notes']}'),
+            ],
           ),
         ),
         actions: [

@@ -1,19 +1,17 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:image_picker/image_picker.dart';
 import '../models/database.dart';
+import '../providers/theme_provider.dart';
 
 class SettingsScreen extends StatefulWidget {
   final String language;
   final Function(String) onLanguageChanged;
-
-  const SettingsScreen({
-    super.key,
-    required this.language,
-    required this.onLanguageChanged,
-  });
+  const SettingsScreen({super.key, required this.language, required this.onLanguageChanged});
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -22,226 +20,102 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   final DatabaseHelper _db = DatabaseHelper.instance;
   bool _isLoading = false;
-  String? _backupInfo;
-  String _storeName = 'TinderoOS';
-  String _storePhone = '0912 345 6789';
-  String _storeAddress = '';
+  String _storeName = 'Not set';
+  String _storePhone = 'Not set';
+  String _storeAddress = 'Not set';
+  String? _storeLogoPath;
+
+  final ImagePicker _picker = ImagePicker();
 
   @override
   void initState() {
     super.initState();
     _loadStoreInfo();
-    _loadBackupInfo();
+    _loadStoreLogo();
   }
 
   Future<void> _loadStoreInfo() async {
     final prefs = await SharedPreferences.getInstance();
     setState(() {
-      _storeName = prefs.getString('store_name') ?? 'TinderoOS';
-      _storePhone = prefs.getString('store_phone') ?? '0912 345 6789';
-      _storeAddress = prefs.getString('store_address') ?? '';
+      _storeName = prefs.getString('store_name') ?? 'Not set';
+      _storePhone = prefs.getString('store_phone') ?? 'Not set';
+      _storeAddress = prefs.getString('store_address') ?? 'Not set';
+    });
+  }
+
+  Future<void> _loadStoreLogo() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _storeLogoPath = prefs.getString('store_logo_path');
     });
   }
 
   Future<void> _saveStoreInfo() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('store_name', _storeName);
-    await prefs.setString('store_phone', _storePhone);
-    await prefs.setString('store_address', _storeAddress);
+    await prefs.setString('store_name', _storeName == 'Not set' ? '' : _storeName);
+    await prefs.setString('store_phone', _storePhone == 'Not set' ? '' : _storePhone);
+    await prefs.setString('store_address', _storeAddress == 'Not set' ? '' : _storeAddress);
   }
 
-  Future<void> _loadBackupInfo() async {
-    try {
-      final dbPath = await _db.getDatabasePath();
-      final file = File(dbPath);
-      if (await file.exists()) {
-        final size = await file.length();
-        final lastModified = await file.lastModified();
-        setState(() {
-          _backupInfo = '${_formatFileSize(size)} • ${DateFormat('MMM dd, yyyy').format(lastModified)}';
-        });
-      }
-    } catch (e) {
-      print('Error loading backup info: $e');
+  Future<void> _pickImage() async {
+    final XFile? pickedFile = await _picker.pickImage(source: ImageSource.gallery);
+    if (pickedFile != null) {
+      // Save the image to app's local storage to persist across app restarts
+      final appDir = await getApplicationDocumentsDirectory();
+      final fileName = 'store_logo.png';
+      final savedPath = '${appDir.path}/$fileName';
+      final File savedImage = await File(pickedFile.path).copy(savedPath);
+      
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('store_logo_path', savedPath);
+      
+      setState(() {
+        _storeLogoPath = savedPath;
+      });
+      _showMessage(_getText('Logo updated!', 'Na-update ang logo!'));
     }
   }
 
-  String _getText(String en, String tl) {
-    return widget.language == 'en' ? en : tl;
+  Future<void> _removeLogo() async {
+    if (_storeLogoPath != null) {
+      final file = File(_storeLogoPath!);
+      if (await file.exists()) {
+        await file.delete();
+      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('store_logo_path');
+      setState(() {
+        _storeLogoPath = null;
+      });
+      _showMessage(_getText('Logo removed', 'Tinanggal ang logo'));
+    }
   }
 
-  String _formatFileSize(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-  }
-
-  void _showMessage(String message) {
+  String _getText(String en, String tl) => widget.language == 'en' ? en : tl;
+  
+  void _showMessage(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
+      SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
     );
   }
 
   Future<void> _exportBackup() async {
-    setState(() {
-      _isLoading = true;
-    });
-
+    setState(() => _isLoading = true);
     try {
       final dbPath = await _db.getDatabasePath();
       final sourceFile = File(dbPath);
-      
-      if (!await sourceFile.exists()) {
-        throw Exception('Database file not found');
-      }
-      
+      if (!await sourceFile.exists()) throw Exception('Database file not found');
       final directory = await getApplicationDocumentsDirectory();
-      final backupDir = Directory('${directory.path}/TinderoOS_Backups');
-      
-      if (!await backupDir.exists()) {
-        await backupDir.create(recursive: true);
-      }
-      
+      final backupDir = Directory('${directory.path}/StoreMate_Backups');
+      if (!await backupDir.exists()) await backupDir.create(recursive: true);
       final timestamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
-      final backupFile = File('${backupDir.path}/tinderoos_backup_$timestamp.db');
-      
+      final backupFile = File('${backupDir.path}/storemate_backup_$timestamp.db');
       await sourceFile.copy(backupFile.path);
-      
-      setState(() {
-        _backupInfo = 'Backup created: $timestamp';
-      });
-      
-      _showMessage(_getText(
-        'Backup saved to Documents/TinderoOS_Backups',
-        'Na-save ang backup sa Documents/TinderoOS_Backups',
-      ));
-      
-      await _loadBackupInfo();
+      _showMessage(_getText('Backup saved to Documents/StoreMate_Backups', 'Na-save ang backup sa Documents/StoreMate_Backups'));
     } catch (e) {
-      print('Export error: $e');
       _showMessage(_getText('Error creating backup', 'Error sa paggawa ng backup'));
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
-    }
-  }
-
-  Future<void> _showRestoreDialog() async {
-    try {
-      final directory = await getApplicationDocumentsDirectory();
-      final backupDir = Directory('${directory.path}/TinderoOS_Backups');
-      
-      if (!await backupDir.exists()) {
-        _showMessage(_getText('No backups found', 'Walang nakitang backup'));
-        return;
-      }
-      
-      final backupFiles = await backupDir.list().where((entity) => 
-        entity is File && entity.path.endsWith('.db') && entity.path.contains('backup')
-      ).toList();
-      
-      if (backupFiles.isEmpty) {
-        _showMessage(_getText('No backup files found', 'Walang nakitang backup file'));
-        return;
-      }
-      
-      showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(_getText('Restore Backup', 'I-restore ang Backup')),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(_getText(
-                  'Select a backup to restore. This will replace ALL current data.',
-                  'Pumili ng backup na ire-restore. Papalitan nito ang LAHAT ng kasalukuyang data.',
-                )),
-                const SizedBox(height: 16),
-                ...backupFiles.map((entity) {
-                  final file = entity as File;
-                  final fileName = file.path.split('/').last;
-                  return ListTile(
-                    leading: const Icon(Icons.restore),
-                    title: Text(fileName),
-                    subtitle: Text(DateFormat('MMM dd, yyyy HH:mm').format(file.lastModifiedSync())),
-                    onTap: () {
-                      Navigator.pop(context);
-                      _confirmRestore(file.path);
-                    },
-                  );
-                }),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(_getText('Cancel', 'Kanselahin')),
-            ),
-          ],
-        ),
-      );
-    } catch (e) {
-      print('Restore dialog error: $e');
-      _showMessage(_getText('Error loading backups', 'Error sa pag-load ng backup'));
-    }
-  }
-
-  Future<void> _confirmRestore(String backupPath) async {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(_getText('Confirm Restore', 'Kumpirmahin ang Restore')),
-        content: Text(_getText(
-          'WARNING: This will delete ALL current data and replace it with the backup. This cannot be undone. Are you sure?',
-          'BABALA: Buburahin nito ang LAHAT ng kasalukuyang data at papalitan ng backup. Hindi ito maaaring ibalik. Sigurado ka ba?',
-        )),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(_getText('Cancel', 'Kanselahin')),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () async {
-              Navigator.pop(context);
-              await _performRestore(backupPath);
-            },
-            child: Text(_getText('Restore', 'I-restore')),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _performRestore(String backupPath) async {
-    setState(() {
-      _isLoading = true;
-    });
-
-    try {
-      final currentDbPath = await _db.getDatabasePath();
-      final backupFile = File(backupPath);
-      
-      if (!await backupFile.exists()) {
-        throw Exception('Backup file not found');
-      }
-      
-      await backupFile.copy(currentDbPath);
-      
-      _showMessage(_getText('Restore completed! Restart the app.', 'Restore completed! I-restart ang app.'));
-      
-      await _loadBackupInfo();
-    } catch (e) {
-      print('Restore error: $e');
-      _showMessage(_getText('Error restoring backup', 'Error sa pag-restore ng backup'));
-    } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      setState(() => _isLoading = false);
     }
   }
 
@@ -251,14 +125,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (context) => AlertDialog(
         title: Text(_getText('Clear All Data', 'Burahin Lahat ng Data')),
         content: Text(_getText(
-          'WARNING: This will permanently delete ALL customers, products, sales, suppliers, and expenses. This cannot be undone. Are you absolutely sure?',
-          'BABALA: Buburahin nito ang LAHAT ng customer, produkto, benta, supplier, at gastos. Hindi ito maaaring ibalik. Sigurado ka ba talaga?',
+          'WARNING: This will permanently delete ALL customers, products, sales, and expenses. This cannot be undone. Are you absolutely sure?',
+          'BABALA: Buburahin nito ang LAHAT ng customer, produkto, benta, at gastos. Hindi ito maaaring ibalik. Sigurado ka ba talaga?',
         )),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(_getText('Cancel', 'Kanselahin')),
-          ),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(_getText('Cancel', 'Kanselahin'))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () async {
@@ -273,78 +144,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _clearAllData() async {
-    setState(() {
-      _isLoading = true;
-    });
-
+    setState(() => _isLoading = true);
     try {
       await _db.clearAllData();
       _showMessage(_getText('All data cleared successfully!', 'Matagumpay na nabura ang lahat ng data!'));
-      await _loadBackupInfo();
     } catch (e) {
       _showMessage(_getText('Error clearing data', 'Error sa pagbura ng data'));
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      setState(() => _isLoading = false);
     }
   }
 
   void _showStoreInfoDialog() {
-    final nameController = TextEditingController(text: _storeName);
-    final phoneController = TextEditingController(text: _storePhone);
-    final addressController = TextEditingController(text: _storeAddress);
-    
+    final nameCtrl = TextEditingController(text: _storeName == 'Not set' ? '' : _storeName);
+    final phoneCtrl = TextEditingController(text: _storePhone == 'Not set' ? '' : _storePhone);
+    final addressCtrl = TextEditingController(text: _storeAddress == 'Not set' ? '' : _storeAddress);
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (ctx) => AlertDialog(
         title: Text(_getText('Store Information', 'Impormasyon ng Tindahan')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(
-                controller: nameController,
-                decoration: InputDecoration(
-                  labelText: _getText('Store Name', 'Pangalan ng Tindahan'),
-                  border: const OutlineInputBorder(),
-                ),
-              ),
+              TextField(controller: nameCtrl, decoration: InputDecoration(labelText: _getText('Store Name', 'Pangalan ng Tindahan'))),
               const SizedBox(height: 12),
-              TextField(
-                controller: phoneController,
-                decoration: InputDecoration(
-                  labelText: _getText('Phone Number', 'Numero ng Telepono'),
-                  border: const OutlineInputBorder(),
-                ),
-                keyboardType: TextInputType.phone,
-              ),
+              TextField(controller: phoneCtrl, decoration: InputDecoration(labelText: _getText('Phone Number', 'Numero ng Telepono')), keyboardType: TextInputType.phone),
               const SizedBox(height: 12),
-              TextField(
-                controller: addressController,
-                decoration: InputDecoration(
-                  labelText: _getText('Address', 'Address'),
-                  border: const OutlineInputBorder(),
-                ),
-                maxLines: 2,
-              ),
+              TextField(controller: addressCtrl, decoration: InputDecoration(labelText: _getText('Address', 'Address')), maxLines: 2),
             ],
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(_getText('Cancel', 'Kanselahin')),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_getText('Cancel', 'Kanselahin'))),
           ElevatedButton(
             onPressed: () async {
               setState(() {
-                _storeName = nameController.text.trim().isEmpty ? 'TinderoOS' : nameController.text.trim();
-                _storePhone = phoneController.text.trim().isEmpty ? '0912 345 6789' : phoneController.text.trim();
-                _storeAddress = addressController.text.trim();
+                _storeName = nameCtrl.text.trim().isEmpty ? 'Not set' : nameCtrl.text.trim();
+                _storePhone = phoneCtrl.text.trim().isEmpty ? 'Not set' : phoneCtrl.text.trim();
+                _storeAddress = addressCtrl.text.trim().isEmpty ? 'Not set' : addressCtrl.text.trim();
               });
               await _saveStoreInfo();
-              Navigator.pop(context);
+              Navigator.pop(ctx);
               _showMessage(_getText('Store info saved!', 'Na-save ang impormasyon ng tindahan!'));
             },
             child: Text(_getText('Save', 'I-save')),
@@ -357,100 +198,69 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _showAboutDialog() {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(_getText('About TinderoOS', 'Tungkol sa TinderoOS')),
+      builder: (ctx) => AlertDialog(
+        title: Text(_getText('About StoreMate', 'Tungkol sa StoreMate')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(Icons.storefront, size: 64, color: Colors.green),
             const SizedBox(height: 16),
-            const Text(
-              'TinderoOS',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-            ),
-            Text(
-              _getText('Version 1.0.0', 'Bersyon 1.0.0'),
-              style: TextStyle(color: Colors.grey[600]),
-            ),
+            const Text('StoreMate', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+            Text(_getText('Version 1.0.0', 'Bersyon 1.0.0'), style: TextStyle(color: Colors.grey[600])),
             const SizedBox(height: 16),
-            Text(
-              _getText(
-                'A complete store management system for sari-sari stores.',
-                'Isang kumpletong sistema para sa sari-sari store.',
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
+            Text(_getText('A complete store management system for sari-sari stores.', 'Isang kumpletong sistema para sa sari-sari store.'), textAlign: TextAlign.center),
             const Divider(),
-            const SizedBox(height: 8),
-            Text(
-              _getText('Features:', 'Mga Feature:'),
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '• POS System\n• Product Management\n• Customer Utang Tracking\n• Sales History\n• Profit Reports\n• Expense Tracking\n• Supplier Management\n• Backup & Restore',
-              style: TextStyle(fontSize: 12, color: Colors.grey[700]),
-            ),
-            const SizedBox(height: 16),
+            const Text('Features:', style: TextStyle(fontWeight: FontWeight.bold)),
+            const Text('• POS System\n• Product Management\n• Customer Utang Tracking\n• Sales History\n• Profit Reports\n• Expense Tracking\n• Backup & Restore', style: TextStyle(fontSize: 12)),
             const Divider(),
-            const SizedBox(height: 8),
             Text(
-              _getText('Made with ❤️ for Filipino store owners', 'Gawa nang may ❤️ para sa mga Pilipinong tindero'),
+              _getText('Developed by Team StoreMate', 'Binuo ng Team StoreMate'),
               style: TextStyle(fontSize: 12, color: Colors.grey[500]),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(_getText('Close', 'Isara')),
-          ),
-        ],
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_getText('Close', 'Isara')))],
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final themeProvider = Provider.of<ThemeProvider>(context);
+    final isDarkMode = themeProvider.isDarkMode;
+
     return Scaffold(
+      appBar: AppBar(
+        title: Text(_getText('Settings', 'Ayos')),
+        centerTitle: true,
+      ),
       body: CustomScrollView(
         slivers: [
-          SliverAppBar(
-            title: Text(_getText('Settings', 'Ayos')),
-            floating: true,
-            backgroundColor: Colors.green,
-            foregroundColor: Colors.white,
-          ),
           SliverPadding(
             padding: const EdgeInsets.all(16),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
-                _buildSectionHeader(
-                  _getText('Store Information', 'Impormasyon ng Tindahan'),
-                  Icons.store,
-                ),
+                // Store Logo Section
+                _buildSectionHeader(_getText('Store Logo', 'Logo ng Tindahan'), Icons.image),
+                const SizedBox(height: 8),
+                _buildStoreLogoCard(),
+                const SizedBox(height: 24),
+                // Store Information Section
+                _buildSectionHeader(_getText('Store Information', 'Impormasyon ng Tindahan'), Icons.store),
                 const SizedBox(height: 8),
                 _buildStoreInfoCard(),
                 const SizedBox(height: 24),
-                _buildSectionHeader(
-                  _getText('Appearance', 'Hitsura'),
-                  Icons.palette,
-                ),
+                _buildSectionHeader(_getText('Appearance', 'Hitsura'), Icons.palette),
+                const SizedBox(height: 8),
+                _buildDarkModeCard(themeProvider, isDarkMode),
                 const SizedBox(height: 8),
                 _buildLanguageCard(),
                 const SizedBox(height: 24),
-                _buildSectionHeader(
-                  _getText('Data Management', 'Pamahalaan ang Data'),
-                  Icons.storage,
-                ),
+                _buildSectionHeader(_getText('Data Management', 'Pamahalaan ang Data'), Icons.storage),
                 const SizedBox(height: 8),
                 _buildDataManagementCard(),
                 const SizedBox(height: 24),
-                _buildSectionHeader(
-                  _getText('About', 'Tungkol sa'),
-                  Icons.info,
-                ),
+                _buildSectionHeader(_getText('About', 'Tungkol sa'), Icons.info),
                 const SizedBox(height: 8),
                 _buildAboutCard(),
                 const SizedBox(height: 80),
@@ -467,24 +277,117 @@ class _SettingsScreenState extends State<SettingsScreen> {
       children: [
         Icon(icon, color: Colors.green, size: 20),
         const SizedBox(width: 8),
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
+        Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
       ],
+    );
+  }
+
+  Widget _buildStoreLogoCard() {
+    return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            if (_storeLogoPath != null && File(_storeLogoPath!).existsSync())
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.file(
+                  File(_storeLogoPath!),
+                  height: 100,
+                  width: 100,
+                  fit: BoxFit.cover,
+                ),
+              )
+            else
+              Container(
+                height: 100,
+                width: 100,
+                decoration: BoxDecoration(
+                  color: Colors.grey[200],
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.store, size: 50, color: Colors.grey),
+              ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                ElevatedButton.icon(
+                  onPressed: _pickImage,
+                  icon: const Icon(Icons.photo_library, size: 18),
+                  label: Text(_getText('Choose Logo', 'Pumili ng Logo')),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.green,
+                    foregroundColor: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                if (_storeLogoPath != null)
+                  OutlinedButton.icon(
+                    onPressed: _removeLogo,
+                    icon: const Icon(Icons.delete, size: 18, color: Colors.red),
+                    label: Text(_getText('Remove', 'Tanggalin')),
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDarkModeCard(ThemeProvider themeProvider, bool isDarkMode) {
+    return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  isDarkMode ? Icons.dark_mode : Icons.light_mode,
+                  color: Colors.green,
+                  size: 28,
+                ),
+                const SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _getText('Dark Mode', 'Dark Mode'),
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                    ),
+                    Text(
+                      isDarkMode ? _getText('On', 'Naka-on') : _getText('Off', 'Naka-off'),
+                      style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            Switch(
+              value: isDarkMode,
+              onChanged: (_) => themeProvider.toggleTheme(),
+              activeColor: Colors.green,
+            ),
+          ],
+        ),
+      ),
     );
   }
 
   Widget _buildStoreInfoCard() {
     return Card(
       elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: InkWell(
         onTap: _showStoreInfoDialog,
-        borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -506,7 +409,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ListTile(
                 leading: const Icon(Icons.location_on, color: Colors.green),
                 title: Text(_getText('Address', 'Address')),
-                subtitle: Text(_storeAddress.isEmpty ? _getText('Not set', 'Wala pa') : _storeAddress),
+                subtitle: Text(_storeAddress),
                 trailing: const Icon(Icons.edit, size: 20),
               ),
             ],
@@ -519,37 +422,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _buildLanguageCard() {
     return Card(
       elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              _getText('Language', 'Wika'),
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
+            Text(_getText('Language', 'Wika'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
             const SizedBox(height: 8),
             Row(
               children: [
-                Expanded(
-                  child: _buildLanguageOption(
-                    'English',
-                    'en',
-                    Icons.language,
-                  ),
-                ),
+                Expanded(child: _buildLanguageOption('English', 'en', Icons.language)),
                 const SizedBox(width: 12),
-                Expanded(
-                  child: _buildLanguageOption(
-                    'Tagalog',
-                    'tl',
-                    Icons.translate,
-                  ),
-                ),
+                Expanded(child: _buildLanguageOption('Tagalog', 'tl', Icons.translate)),
               ],
             ),
           ],
@@ -560,17 +445,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _buildLanguageOption(String label, String code, IconData icon) {
     final isSelected = widget.language == code;
-
     return InkWell(
       onTap: () {
         if (widget.language != code) {
           widget.onLanguageChanged(code);
-          _showMessage(
-            _getText(
-              'Language changed to $label',
-              'Wika ay pinalitan sa $label',
-            ),
-          );
         }
       },
       child: Container(
@@ -578,30 +456,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         decoration: BoxDecoration(
           color: isSelected ? Colors.green : Colors.grey[100],
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isSelected ? Colors.green : Colors.grey[300]!,
-          ),
+          border: Border.all(color: isSelected ? Colors.green : Colors.grey[300]!),
         ),
         child: Column(
           children: [
-            Icon(
-              icon,
-              color: isSelected ? Colors.white : Colors.grey[600],
-              size: 28,
-            ),
+            Icon(icon, color: isSelected ? Colors.white : Colors.grey[600], size: 28),
             const SizedBox(height: 4),
-            Text(
-              label,
-              style: TextStyle(
-                color: isSelected ? Colors.white : Colors.grey[700],
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-              ),
-            ),
-            if (isSelected)
-              const Padding(
-                padding: EdgeInsets.only(top: 4),
-                child: Icon(Icons.check_circle, size: 14, color: Colors.white),
-              ),
+            Text(label, style: TextStyle(color: isSelected ? Colors.white : Colors.grey[700], fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
+            if (isSelected) const Padding(padding: EdgeInsets.only(top: 4), child: Icon(Icons.check_circle, size: 14, color: Colors.white)),
           ],
         ),
       ),
@@ -611,7 +473,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _buildDataManagementCard() {
     return Card(
       elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -619,32 +481,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _buildDataOption(
               icon: Icons.backup,
               title: _getText('Export Backup', 'I-export ang Backup'),
-              subtitle: _getText(
-                'Save all data to a backup file',
-                'I-save lahat ng data sa backup file',
-              ),
+              subtitle: _getText('Save all data to a backup file', 'I-save lahat ng data sa backup file'),
               onTap: _exportBackup,
               color: Colors.blue,
             ),
             const Divider(),
             _buildDataOption(
-              icon: Icons.restore,
-              title: _getText('Restore Backup', 'I-restore ang Backup'),
-              subtitle: _getText(
-                'Restore data from a backup file',
-                'I-restore ang data mula sa backup file',
-              ),
-              onTap: _showRestoreDialog,
-              color: Colors.orange,
-            ),
-            const Divider(),
-            _buildDataOption(
               icon: Icons.delete_forever,
               title: _getText('Clear All Data', 'Burahin Lahat ng Data'),
-              subtitle: _getText(
-                'Delete all customers, products, sales, and expenses',
-                'Burahin lahat ng customer, produkto, benta, at gastos',
-              ),
+              subtitle: _getText('Delete all customers, products, sales, and expenses', 'Burahin lahat ng customer, produkto, benta, at gastos'),
               onTap: _confirmClearAllData,
               color: Colors.red,
             ),
@@ -664,10 +509,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return ListTile(
       leading: Container(
         padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: color.withOpacity(0.1),
-          borderRadius: BorderRadius.circular(8),
-        ),
+        decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
         child: Icon(icon, color: color),
       ),
       title: Text(title),
@@ -679,32 +521,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _buildAboutCard() {
     return Card(
       elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: InkWell(
         onTap: _showAboutDialog,
-        borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
             children: [
               const Icon(Icons.storefront, size: 48, color: Colors.green),
               const SizedBox(height: 8),
-              const Text(
-                'TinderoOS',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              Text(
-                _getText('Version 1.0.0', 'Bersyon 1.0.0'),
-                style: TextStyle(color: Colors.grey[600], fontSize: 12),
-              ),
+              const Text('StoreMate', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              Text(_getText('Version 1.0.0', 'Bersyon 1.0.0'), style: TextStyle(color: Colors.grey[600], fontSize: 12)),
               const SizedBox(height: 8),
-              Text(
-                _getText(
-                  'Tap to learn more',
-                  'I-tap para matuto pa',
-                ),
-                style: TextStyle(fontSize: 12, color: Colors.green),
-              ),
+              Text(_getText('Tap to learn more', 'I-tap para matuto pa'), style: TextStyle(fontSize: 12, color: Colors.green)),
             ],
           ),
         ),

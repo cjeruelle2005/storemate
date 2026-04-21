@@ -40,11 +40,7 @@ class _CartScreenState extends State<CartScreen> {
     return widget.products.where((p) => _quantities.containsKey(p['id'])).map((p) {
       final qty = _quantities[p['id']]!;
       final price = (p['selling_price'] as num).toDouble();
-      return {
-        'product': p,
-        'quantity': qty,
-        'subtotal': price * qty,
-      };
+      return {'product': p, 'quantity': qty, 'subtotal': price * qty};
     }).toList();
   }
 
@@ -68,9 +64,7 @@ class _CartScreenState extends State<CartScreen> {
     _showMessage(_getText('Item removed', 'Tinanggal ang item'));
   }
 
-  void _saveCart() {
-    _showMessage(_getText('Cart saved locally', 'Na-save ang cart'));
-  }
+  void _saveCart() => _showMessage(_getText('Cart saved locally', 'Na-save ang cart'));
 
   Future<void> _checkout() async {
     final customerName = _customerNameController.text.trim();
@@ -185,8 +179,8 @@ class _CartScreenState extends State<CartScreen> {
               controller: controller,
               decoration: InputDecoration(
                 labelText: _getText('Amount Paid', 'Halaga na Binayad'),
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.attach_money),
+                border: const OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.attach_money),
               ),
               keyboardType: TextInputType.number,
               autofocus: true,
@@ -228,7 +222,7 @@ class _CartScreenState extends State<CartScreen> {
                   )),
             const Divider(),
             ListTile(
-              leading: Icon(Icons.person_add),
+              leading: const Icon(Icons.person_add),
               title: Text(_getText('Add New Customer', 'Magdagdag ng Bagong Customer')),
               onTap: () async {
                 final newId = await _showAddCustomerDialog(ctx);
@@ -282,9 +276,13 @@ class _CartScreenState extends State<CartScreen> {
   Widget build(BuildContext context) {
     final cartItems = _cartItems;
     return Scaffold(
-      appBar: AppBar(title: Text(_getText('Cart', 'Cart')), centerTitle: true),
+      appBar: AppBar(
+        title: Text(_getText('Cart', 'Cart')),
+        centerTitle: true,
+      ),
       body: Column(
         children: [
+          // Customer info section
           Padding(
             padding: const EdgeInsets.all(12),
             child: Card(
@@ -294,24 +292,36 @@ class _CartScreenState extends State<CartScreen> {
                   children: [
                     TextField(
                       controller: _customerNameController,
-                      decoration: InputDecoration(labelText: _getText('Customer Name *', 'Pangalan ng Customer *'), border: OutlineInputBorder()),
+                      decoration: InputDecoration(
+                        labelText: _getText('Customer Name *', 'Pangalan ng Customer *'),
+                        border: const OutlineInputBorder(),
+                      ),
                     ),
                     const SizedBox(height: 8),
                     TextField(
                       controller: _descriptionController,
-                      decoration: InputDecoration(labelText: _getText('Description (Optional)', 'Paglalarawan (Opsyonal)'), border: OutlineInputBorder()),
+                      decoration: InputDecoration(
+                        labelText: _getText('Description (Optional)', 'Paglalarawan (Opsyonal)'),
+                        border: const OutlineInputBorder(),
+                      ),
                       maxLines: 2,
                     ),
                     const SizedBox(height: 8),
-                    Text('${_getText('Date', 'Petsa')}: ${DateFormat('MMM dd, yyyy hh:mm a').format(DateTime.now())}', style: TextStyle(color: Colors.grey[600])),
+                    Text(
+                      '${_getText('Date', 'Petsa')}: ${DateFormat('MMM dd, yyyy hh:mm a').format(DateTime.now())}',
+                      style: TextStyle(color: Colors.grey[600]),
+                    ),
                   ],
                 ),
               ),
             ),
           ),
+          // Cart items list
           Expanded(
             child: cartItems.isEmpty
-                ? Center(child: Text(_getText('Cart is empty', 'Walang laman ang cart')))
+                ? Center(
+                    child: Text(_getText('Cart is empty', 'Walang laman ang cart')),
+                  )
                 : ListView.builder(
                     padding: const EdgeInsets.all(12),
                     itemCount: cartItems.length,
@@ -339,11 +349,20 @@ class _CartScreenState extends State<CartScreen> {
                               const SizedBox(height: 8),
                               Row(
                                 children: [
-                                  OutlinedButton(onPressed: () => _changeQuantity(product, qty - 1), child: const Text('-')),
+                                  OutlinedButton(
+                                    onPressed: () => _changeQuantity(product, qty - 1),
+                                    child: const Text('-'),
+                                  ),
                                   const SizedBox(width: 8),
-                                  OutlinedButton(onPressed: () => _changeQuantity(product, qty + 1), child: const Text('+')),
+                                  OutlinedButton(
+                                    onPressed: () => _changeQuantity(product, qty + 1),
+                                    child: const Text('+'),
+                                  ),
                                   const Spacer(),
-                                  IconButton(icon: const Icon(Icons.delete, color: Colors.red), onPressed: () => _deleteItem(product)),
+                                  IconButton(
+                                    icon: const Icon(Icons.delete, color: Colors.red),
+                                    onPressed: () => _deleteItem(product),
+                                  ),
                                 ],
                               ),
                             ],
@@ -353,6 +372,7 @@ class _CartScreenState extends State<CartScreen> {
                     },
                   ),
           ),
+          // Total and buttons
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(

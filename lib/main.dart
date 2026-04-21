@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'providers/theme_provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/sale_screen.dart';
 import 'screens/products_screen.dart';
@@ -10,45 +12,59 @@ import 'screens/transaction_screen.dart';
 import 'screens/reports_screen.dart';
 import 'screens/expenses_screen.dart';
 import 'screens/settings_screen.dart';
+import 'screens/onboarding_screen.dart';
 
 void main() async {
-  // Initialize FFI for Windows desktop support
   if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
   }
-  
   WidgetsFlutterBinding.ensureInitialized();
-  
   final prefs = await SharedPreferences.getInstance();
   final savedLanguage = prefs.getString('language') ?? 'en';
-  
-  runApp(TinderoOS(savedLanguage: savedLanguage));
+  final storeName = prefs.getString('store_name');
+
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+      ],
+      child: StoreMate(
+        savedLanguage: savedLanguage,
+        showOnboarding: storeName == null || storeName.isEmpty,
+      ),
+    ),
+  );
 }
 
-class TinderoOS extends StatelessWidget {
+class StoreMate extends StatelessWidget {
   final String savedLanguage;
-  const TinderoOS({super.key, required this.savedLanguage});
+  final bool showOnboarding;
+  const StoreMate({super.key, required this.savedLanguage, required this.showOnboarding});
 
   @override
   Widget build(BuildContext context) {
+    final themeProvider = Provider.of<ThemeProvider>(context);
     return MaterialApp(
-      title: 'TinderoOS',
+      title: 'StoreMate',
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.green),
+        brightness: Brightness.light,
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.green, brightness: Brightness.light),
         useMaterial3: true,
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.green,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          centerTitle: true,
-        ),
-        drawerTheme: const DrawerThemeData(
-          backgroundColor: Colors.white,
-          width: 280,
-        ),
+        appBarTheme: const AppBarTheme(backgroundColor: Colors.green, foregroundColor: Colors.white, elevation: 0, centerTitle: true),
+        drawerTheme: const DrawerThemeData(backgroundColor: Colors.white, width: 280),
       ),
-      home: MainScreen(savedLanguage: savedLanguage),
+      darkTheme: ThemeData(
+        brightness: Brightness.dark,
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.green, brightness: Brightness.dark),
+        useMaterial3: true,
+        appBarTheme: const AppBarTheme(backgroundColor: Colors.green, foregroundColor: Colors.white, elevation: 0, centerTitle: true),
+        drawerTheme: DrawerThemeData(backgroundColor: Colors.grey[900], width: 280),
+      ),
+      themeMode: themeProvider.themeMode,
+      home: showOnboarding
+          ? OnboardingScreen(savedLanguage: savedLanguage)
+          : MainScreen(savedLanguage: savedLanguage),
       debugShowCheckedModeBanner: false,
     );
   }
@@ -67,12 +83,30 @@ class _MainScreenState extends State<MainScreen> {
   int _selectedIndex = 0;
   late List<Widget> _screens;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  String _storeName = 'StoreMate';
+  String? _storeLogoPath;
+  String _storeAddress = '';
+  String _storePhone = '';
 
   @override
   void initState() {
     super.initState();
     _currentLanguage = widget.savedLanguage;
+    _loadStoreInfo();
     _initializeScreens();
+  }
+
+  Future<void> _loadStoreInfo() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _storeName = prefs.getString('store_name') ?? 'StoreMate';
+      _storeAddress = prefs.getString('store_address') ?? '';
+      _storePhone = prefs.getString('store_phone') ?? '';
+      final logoPath = prefs.getString('store_logo_path');
+      if (logoPath != null && File(logoPath).existsSync()) {
+        _storeLogoPath = logoPath;
+      }
+    });
   }
 
   void _initializeScreens() {
@@ -106,10 +140,13 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final themeProvider = Provider.of<ThemeProvider>(context);
+    final isDarkMode = themeProvider.isDarkMode;
+
     return Scaffold(
       key: _scaffoldKey,
       appBar: AppBar(
-        title: Text(_getText('TinderoOS', 'TinderoOS')),
+        title: Text(_storeName),
         leading: IconButton(
           icon: const Icon(Icons.menu),
           onPressed: () => _scaffoldKey.currentState?.openDrawer(),
@@ -120,15 +157,51 @@ class _MainScreenState extends State<MainScreen> {
           child: Column(
             children: [
               DrawerHeader(
-                decoration: const BoxDecoration(color: Colors.green),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.end,
+                decoration: BoxDecoration(
+                  color: isDarkMode ? Colors.green.shade900 : Colors.green,
+                ),
+                child: Row(
                   children: [
-                    const Icon(Icons.storefront, size: 48, color: Colors.white),
-                    const SizedBox(height: 8),
-                    Text(_getText('TinderoOS', 'TinderoOS'), style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
-                    Text(_getText('Sari-sari Store Management', 'Pamamahala ng Sari-sari Store'), style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 12)),
+                    if (_storeLogoPath != null && File(_storeLogoPath!).existsSync())
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.file(File(_storeLogoPath!), width: 60, height: 60, fit: BoxFit.cover),
+                      )
+                    else
+                      Container(
+                        width: 60,
+                        height: 60,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(Icons.store, size: 40, color: Colors.white),
+                      ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Text(
+                            _storeName,
+                            style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                          ),
+                          if (_storeAddress.isNotEmpty)
+                            Text(
+                              _storeAddress,
+                              style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 12),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          if (_storePhone.isNotEmpty)
+                            Text(
+                              _storePhone,
+                              style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 12),
+                            ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -150,7 +223,11 @@ class _MainScreenState extends State<MainScreen> {
               const Divider(),
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text(_getText('Offline Mode • All data stored locally', 'Offline Mode • Lahat ng data ay lokal'), style: TextStyle(color: Colors.grey[600], fontSize: 11), textAlign: TextAlign.center),
+                child: Text(
+                  _getText('Offline Mode • All data stored locally', 'Offline Mode • Lahat ng data ay lokal'),
+                  style: TextStyle(color: Colors.grey[600], fontSize: 11),
+                  textAlign: TextAlign.center,
+                ),
               ),
             ],
           ),
@@ -162,9 +239,11 @@ class _MainScreenState extends State<MainScreen> {
 
   Widget _buildDrawerItem(int index, IconData icon, String title) {
     final isSelected = _selectedIndex == index;
+    final themeProvider = Provider.of<ThemeProvider>(context);
+    final isDarkMode = themeProvider.isDarkMode;
     return ListTile(
-      leading: Icon(icon, color: isSelected ? Colors.green : Colors.grey[700]),
-      title: Text(title, style: TextStyle(color: isSelected ? Colors.green : null, fontWeight: isSelected ? FontWeight.bold : null)),
+      leading: Icon(icon, color: isSelected ? Colors.green : (isDarkMode ? Colors.grey[400] : Colors.grey[700])),
+      title: Text(title, style: TextStyle(color: isSelected ? Colors.green : (isDarkMode ? Colors.white : null), fontWeight: isSelected ? FontWeight.bold : null)),
       selected: isSelected,
       selectedTileColor: Colors.green.withOpacity(0.1),
       onTap: () => _navigateToScreen(index),

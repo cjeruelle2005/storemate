@@ -70,19 +70,17 @@ class _ProductsScreenState extends State<ProductsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(_getText('Add Product', 'Magdagdag ng Produkto')),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: nameCtrl, decoration: InputDecoration(labelText: _getText('Product Name', 'Pangalan ng Produkto'))),
-              const SizedBox(height: 8),
-              TextField(controller: categoryCtrl, decoration: InputDecoration(labelText: _getText('Category', 'Kategorya'))),
-              const SizedBox(height: 8),
-              TextField(controller: priceCtrl, decoration: InputDecoration(labelText: _getText('Selling Price (₱)', 'Presyo ng Benta (₱)')), keyboardType: TextInputType.number),
-              const SizedBox(height: 8),
-              TextField(controller: stockCtrl, decoration: InputDecoration(labelText: _getText('Stock', 'Stock')), keyboardType: TextInputType.number),
-            ],
-          ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: nameCtrl, decoration: InputDecoration(labelText: _getText('Product Name', 'Pangalan ng Produkto'))),
+            const SizedBox(height: 8),
+            TextField(controller: categoryCtrl, decoration: InputDecoration(labelText: _getText('Category', 'Kategorya'))),
+            const SizedBox(height: 8),
+            TextField(controller: priceCtrl, decoration: InputDecoration(labelText: _getText('Selling Price (₱)', 'Presyo ng Benta (₱)')), keyboardType: TextInputType.number),
+            const SizedBox(height: 8),
+            TextField(controller: stockCtrl, decoration: InputDecoration(labelText: _getText('Stock', 'Stock')), keyboardType: TextInputType.number),
+          ],
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_getText('Cancel', 'Kanselahin'))),
@@ -122,19 +120,17 @@ class _ProductsScreenState extends State<ProductsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(_getText('Edit Product', 'Baguhin ang Produkto')),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: nameCtrl, decoration: InputDecoration(labelText: _getText('Product Name', 'Pangalan ng Produkto'))),
-              const SizedBox(height: 8),
-              TextField(controller: categoryCtrl, decoration: InputDecoration(labelText: _getText('Category', 'Kategorya'))),
-              const SizedBox(height: 8),
-              TextField(controller: priceCtrl, decoration: InputDecoration(labelText: _getText('Selling Price (₱)', 'Presyo ng Benta (₱)')), keyboardType: TextInputType.number),
-              const SizedBox(height: 8),
-              TextField(controller: stockCtrl, decoration: InputDecoration(labelText: _getText('Stock', 'Stock')), keyboardType: TextInputType.number),
-            ],
-          ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: nameCtrl, decoration: InputDecoration(labelText: _getText('Product Name', 'Pangalan ng Produkto'))),
+            const SizedBox(height: 8),
+            TextField(controller: categoryCtrl, decoration: InputDecoration(labelText: _getText('Category', 'Kategorya'))),
+            const SizedBox(height: 8),
+            TextField(controller: priceCtrl, decoration: InputDecoration(labelText: _getText('Selling Price (₱)', 'Presyo ng Benta (₱)')), keyboardType: TextInputType.number),
+            const SizedBox(height: 8),
+            TextField(controller: stockCtrl, decoration: InputDecoration(labelText: _getText('Stock', 'Stock')), keyboardType: TextInputType.number),
+          ],
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_getText('Cancel', 'Kanselahin'))),
@@ -246,7 +242,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
       appBar: AppBar(
         title: Text(_getText('Products', 'Tinda')),
         centerTitle: true,
-        // No add icon in AppBar – moved to FAB
       ),
       body: Column(
         children: [
@@ -289,7 +284,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : filtered.isEmpty
-                    ? Center(child: Text(_getText('No products found.', 'Walang nakitang produkto.')))
+                    ? Center(
+                        child: Text(_getText('No products found.', 'Walang nakitang produkto.')),
+                      )
                     : GridView.builder(
                         padding: const EdgeInsets.all(12),
                         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(

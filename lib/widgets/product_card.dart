@@ -29,7 +29,7 @@ class ProductCard extends StatelessWidget {
   }
 
   @override
-Widget build(BuildContext context) {
+  Widget build(BuildContext context) {
     final costPrice = (product['cost_price'] as double?) ?? 0;
     final sellingPrice = (product['selling_price'] as double?) ?? 0;
     final stock = (product['stock'] as int?) ?? 0;
@@ -40,7 +40,6 @@ Widget build(BuildContext context) {
 
     if (isCompact) {
       return _buildCompactCard(
-        context,
         sellingPrice,
         stock,
         isLowStock,
@@ -49,7 +48,6 @@ Widget build(BuildContext context) {
     }
 
     return _buildFullCard(
-      context,
       costPrice,
       sellingPrice,
       profit,
@@ -61,7 +59,6 @@ Widget build(BuildContext context) {
   }
 
   Widget _buildFullCard(
-    BuildContext context,
     double costPrice,
     double sellingPrice,
     double profit,
@@ -296,7 +293,6 @@ Widget build(BuildContext context) {
   }
 
   Widget _buildCompactCard(
-    BuildContext context,
     double sellingPrice,
     int stock,
     bool isLowStock,

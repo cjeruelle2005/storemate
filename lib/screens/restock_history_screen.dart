@@ -20,7 +20,7 @@ class RestockHistoryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: Container(
         padding: const EdgeInsets.all(16),
         constraints: const BoxConstraints(maxWidth: 400, maxHeight: 500),
@@ -28,9 +28,18 @@ class RestockHistoryScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              _getText('Restock History', 'Kasaysayan ng Restock'),
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  _getText('Restock History', 'Kasaysayan ng Restock'),
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
             ),
             const SizedBox(height: 4),
             Text(
@@ -46,12 +55,21 @@ class RestockHistoryScreen extends StatelessWidget {
                     return const Center(child: CircularProgressIndicator());
                   }
                   if (snapshot.hasError) {
-                    return Center(child: Text(_getText('Error loading history', 'Error sa pag-load ng kasaysayan')));
+                    return Center(
+                      child: Text(_getText('Error loading history', 'Error sa pag-load ng kasaysayan')),
+                    );
                   }
                   final history = snapshot.data ?? [];
                   if (history.isEmpty) {
                     return Center(
-                      child: Text(_getText('No restock records found.', 'Walang nakitang restock record.')),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.history, size: 48, color: Colors.grey[400]),
+                          const SizedBox(height: 16),
+                          Text(_getText('No restock records found.', 'Walang nakitang restock record.')),
+                        ],
+                      ),
                     );
                   }
                   return ListView.separated(

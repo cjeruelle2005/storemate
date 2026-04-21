@@ -6,35 +6,21 @@ import 'package:intl/intl.dart';
 /// Format a number as Philippine Peso
 /// Example: 1234.5 -> "₱1,234.50"
 String formatPeso(double amount) {
-  final NumberFormat formatter = NumberFormat.currency(
-    locale: 'fil_PH',
+  return NumberFormat.currency(
+    locale: 'en_PH',
     symbol: '₱',
     decimalDigits: 2,
-  );
-  return formatter.format(amount);
+  ).format(amount);
 }
 
 /// Format a number as Philippine Peso with no decimal places
 /// Example: 1234.5 -> "₱1,235"
 String formatPesoNoDecimal(double amount) {
-  final NumberFormat formatter = NumberFormat.currency(
-    locale: 'fil_PH',
+  return NumberFormat.currency(
+    locale: 'en_PH',
     symbol: '₱',
     decimalDigits: 0,
-  );
-  return formatter.format(amount);
-}
-
-/// Format a number with commas
-/// Example: 1234567 -> "1,234,567"
-String formatNumber(int number) {
-  return NumberFormat('#,###').format(number);
-}
-
-/// Format a double with 2 decimal places
-/// Example: 123.4567 -> "123.46"
-String formatDouble(double value) {
-  return value.toStringAsFixed(2);
+  ).format(amount);
 }
 
 /// Format a date to readable string
@@ -70,6 +56,18 @@ String formatDateFromString(String dateString) {
 /// Example: DateTime.now() -> "2:30 PM"
 String formatTime(DateTime time) {
   return DateFormat('h:mm a').format(time);
+}
+
+/// Format a number with commas
+/// Example: 1234567 -> "1,234,567"
+String formatNumber(int number) {
+  return NumberFormat('#,###').format(number);
+}
+
+/// Format a double with 2 decimal places
+/// Example: 123.4567 -> "123.46"
+String formatDouble(double value) {
+  return value.toStringAsFixed(2);
 }
 
 /// Get current date as string (YYYY-MM-DD)
@@ -553,36 +551,4 @@ String getPaymentMethodDisplay(String method, String language) {
         return method;
     }
   }
-}
-
-// ========== DATE RANGE HELPERS ==========
-
-/// Get start of day (midnight)
-DateTime getStartOfDay(DateTime date) {
-  return DateTime(date.year, date.month, date.day);
-}
-
-/// Get end of day (11:59:59 PM)
-DateTime getEndOfDay(DateTime date) {
-  return DateTime(date.year, date.month, date.day, 23, 59, 59);
-}
-
-/// Check if a date is today
-bool isToday(DateTime date) {
-  final now = DateTime.now();
-  return date.year == now.year && date.month == now.month && date.day == now.day;
-}
-
-/// Check if a date is this week
-bool isThisWeek(DateTime date) {
-  final now = DateTime.now();
-  final startOfWeek = now.subtract(Duration(days: now.weekday - 1));
-  final endOfWeek = startOfWeek.add(const Duration(days: 6));
-  return date.isAfter(startOfWeek) && date.isBefore(endOfWeek);
-}
-
-/// Check if a date is this month
-bool isThisMonth(DateTime date) {
-  final now = DateTime.now();
-  return date.year == now.year && date.month == now.month;
 }

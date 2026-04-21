@@ -16,7 +16,7 @@ class _SaleScreenState extends State<SaleScreen> {
   final DatabaseHelper _db = DatabaseHelper.instance;
   List<Map<String, dynamic>> _products = [];
   List<Map<String, dynamic>> _filteredProducts = [];
-  Map<int, int> _quantities = {}; // productId -> quantity
+  Map<int, int> _quantities = {};
   bool _isLoading = true;
   String _searchQuery = '';
   String _selectedCategory = 'All';
@@ -61,7 +61,13 @@ class _SaleScreenState extends State<SaleScreen> {
       if (newQty <= 0) {
         _quantities.remove(productId);
       } else {
-        _quantities[productId] = newQty;
+        final product = _products.firstWhere((p) => p['id'] == productId);
+        final stock = product['stock'] as int;
+        if (newQty <= stock) {
+          _quantities[productId] = newQty;
+        } else {
+          _showMessage(_getText('Not enough stock', 'Kulang ang stock'));
+        }
       }
     });
   }
@@ -107,10 +113,7 @@ class _SaleScreenState extends State<SaleScreen> {
         title: Text(_getText('Checkout', 'Magbayad')),
         content: Text('${_getText('Total', 'Kabuuan')}: ${formatPeso(total)}'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(_getText('Cancel', 'Kanselahin')),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_getText('Cancel', 'Kanselahin'))),
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(ctx);
@@ -254,9 +257,7 @@ class _SaleScreenState extends State<SaleScreen> {
                         },
                         backgroundColor: Colors.grey[200],
                         selectedColor: Colors.green,
-                        labelStyle: TextStyle(
-                          color: isSelected ? Colors.white : Colors.black,
-                        ),
+                        labelStyle: TextStyle(color: isSelected ? Colors.white : Colors.black),
                       );
                     },
                   ),

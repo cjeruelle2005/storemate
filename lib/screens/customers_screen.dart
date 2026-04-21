@@ -219,7 +219,6 @@ class _CustomersScreenState extends State<CustomersScreen> {
       appBar: AppBar(
         title: Text(_getText('Customers', 'Customer')),
         centerTitle: true,
-        // No add icon in AppBar – moved to FAB
       ),
       body: RefreshIndicator(
         onRefresh: _loadCustomers,
